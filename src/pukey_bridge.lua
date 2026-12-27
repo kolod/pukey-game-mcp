@@ -490,10 +490,19 @@ local function snapshot()
             choices.ChoiceButtons:ForEach(function(index, item)
                 local button = item:get()
                 if valid(button) and button:IsVisible() and button:CanBeNavigated() then
-                    -- The buttons ignore click events. The menu's owner listens to this one,
-                    -- which counts the options from one, as ChoiceButtons does here.
+                    -- The buttons ignore click events, so tell the menu's listeners directly. They
+                    -- count the options from one, as ChoiceButtons does here. Broadcast() does not
+                    -- reach every listener: the menu for talking to Femme ignores it.
                     add("choose_" .. index, text(button.NavText:GetText()), function()
-                        choices.OnChoiceSelected:Broadcast(index)
+                        local reached = false
+                        for _, binding in ipairs(choices.OnChoiceSelected:GetBindings()) do
+                            local listener = binding.Object
+                            if valid(listener) then
+                                listener[binding.FunctionName:ToString()](listener, index)
+                                reached = true
+                            end
+                        end
+                        if not reached then return "菜单暂未接受选择。" end
                     end)
                 end
             end)
