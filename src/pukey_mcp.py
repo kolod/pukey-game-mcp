@@ -37,6 +37,29 @@ MECHANICS = {
                           "left for Femme takes her to hers this turn.",
     "cool_off": "The max intoxication that Cool Off takes away is lost for good, not only for this round. Play it "
                 "only when a loss is otherwise likely, and discard it first when the hand is over its limit.",
+    "doping": "Doping does not help on the turn it is played. It gives one Demon's Liver card per glass drunk that turn, "
+              "and those cards lower the intake from the next turn on, for two turns. They take up space in the hand.",
+    "bell_of_confusion": "Femme's line 'I'm starting to feel strange...' after the Bell does not mean that it worked. "
+                         "Only her intoxication after drinking shows it. When it works she drinks both glasses you leave.",
+    "demons_blessing": "After Demon's Blessing the state showed the base ABV of the doubled glass, so the card also "
+                       "worked as a Check. Seen once.",
+    "rule_duration": "A rule Femme proposes is active for one turn only. Changing the proposal costs coins, more each time.",
+    "last_call": "Last Call only matters when Femme could reach her limit on the turn it is active.",
+    "change_price": "One or more changes per turn are free; hand_left_cost shows the price of the next one. On level 3 "
+                    "the paid ones cost 30, 60, 90 and 120 coins.",
+    "discard_refund": "Each card discarded over the hand limit gives 20 coins.",
+    "trick_tax": "On level 3 Trick Tax took 100 coins for each card played.",
+}
+# Advice that worked on level 3. Unlike MECHANICS these are judgements, not rules of the game.
+TACTICS = {
+    "one_check": "With one Check prefer a 5/1/1 set. If it finds the 5, Double-Fist on the other two leaves the 5 for "
+                 "Femme; if it finds a 1, drink that one.",
+    "two_checks": "With two Checks prefer 5/5/1: they always locate the 1, and Femme is left with a 5.",
+    "bell_timing": "Keep Bell of Confusion for turns when both glasses left for Femme are strong.",
+    "heaven_or_hell": "Flip the coin before choosing: drink the glass if it becomes Water, leave it for Femme if it "
+                      "becomes Hellspirytus. Best when a weak glass is already known.",
+    "armageddon": "Armageddon suits a hand with Checks and a Bell: find the Water and leave 9 or 18 for Femme. It is "
+                  "dangerous near your own limit without a Check.",
 }
 # Native skip actions that get_state applies without asking the model.
 AUTO_SKIP_IDS = ("skip_intro", "skip_comic")
@@ -297,7 +320,7 @@ class Game:
             if CATALOG_FILE.is_file():
                 return {"source": "saved", **json.loads(CATALOG_FILE.read_text(encoding="utf-8"))}
             raise
-        catalog = {**result["catalog"], "mechanics": MECHANICS,
+        catalog = {**result["catalog"], "mechanics": MECHANICS, "tactics": TACTICS,
                    "guide": json.loads(GUIDE_FILE.read_text(encoding="utf-8"))}
         temp = CATALOG_FILE.with_suffix(".tmp")
         temp.write_text(json.dumps(catalog, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -389,6 +412,7 @@ def serve(game):
 
         Sections: drinks, cards, rules, souls, levels, player_levels, general (drink set odds, limits),
         opponent_choice (raw tuning values), mechanics (rules known from play),
+        tactics (advice that worked in play, judgements rather than rules),
         guide (story progress and endings from public guides, mostly unverified),
         achievements (conditions and progress, hidden ones included). Without arguments it lists what each section holds.
         name filters entries by part of their name, in the language the game runs in.
