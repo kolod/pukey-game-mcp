@@ -303,6 +303,25 @@ local function readRule(asset, library)
     return rule
 end
 
+-- What an exploration point holds right now: whether there is anything at all, and its soul if any.
+local function readPoint(actor)
+    local isReward = false
+    pcall(function() isReward = actor:GetClass():GetFName():ToString() == "BP_InteractObjectReward_C" end)
+    -- Rabbits are a different class: they are hidden while there is nothing to find.
+    if not isReward then return true, nil, true end
+    local filled, soul = true, nil
+    pcall(function()
+        local reward, effects = actor.InteractPointData, 0
+        reward.RewardEffects:ForEach(function() effects = effects + 1 end)
+        filled = effects > 0 and not actor.bIsInteracted
+        if filled and text(reward.SoulID) ~= "None" then
+            soul = {id = text(reward.SoulID), name = text(reward.RewardChoiceTitle),
+                effect = text(reward.RewardChoiceDescriptionSub), cost = reward.RequiredCoin}
+        end
+    end)
+    return filled, soul, false
+end
+
 local function rememberCoinResult(widget, round, turn)
     lastCoinResult = {face = widget.IsFront and "front" or "back", round = round, turn = turn}
     return lastCoinResult
@@ -546,6 +565,17 @@ local function snapshot()
         data.scene = "menu"
         data.menu = textsIn(gameMenu, 12)
         add("key_esc", "Close menu", function() end)
+        return data, handlers
+    end
+    -- Card window shown after swallowing a soul. It covers the room until it is confirmed.
+    local soulResult = widget("WB_SoulTrickResult_C")
+    if soulResult then
+        data.scene = "soul_result"
+        -- Enter acts on whatever has the focus, which may be a card in the list, so the window's own
+        -- method is used.
+        if not soulResult:IsMenuInputLocked() then
+            add("soul_result_ok", "OK", function() soulResult:Confirm() end)
+        end
         return data, handlers
     end
     -- Game-over / level-up screen: the run is over until its OK button is pressed.
@@ -945,6 +975,9 @@ local function snapshot()
             if not valid(actor) or actor.bHidden then return end
             local label = text(actor:GetInteractActionText())
             if label == "" then return end
+            -- Points without anything left to find only open an empty window, so leave them out.
+            local filled, soul, isRabbit = readPoint(actor)
+            if not filled then return end
             local point = actor.InteractPointID
             local title = text(actor.FocusingText)
             local entry = {point_id = point, label = label, used = actor.bIsInteracted == true}
@@ -963,6 +996,12 @@ local function snapshot()
                 if picture then
                     entry.kind = "picture_frame"
                     entry.name = "Picture frame " .. picture
+                end
+                if soul then
+                    entry.kind, entry.soul = "soul", soul
+                    entry.name = soul.name .. " (" .. soul.cost .. " coins)"
+                elseif isRabbit then
+                    entry.kind, entry.name = "rabbit", "Rabbit"
                 end
             end
             if not locked and not data.interaction_pending and actor:CanAcceptInteractInput() then

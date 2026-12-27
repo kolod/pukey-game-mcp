@@ -44,7 +44,7 @@ DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
 RULES = (
     "\n场景交互。探索时从 interactions 选目标并执行其 action_id，原地触发交互，无需移动或对准。"
     "「查看」可能触发对白、探索奖励或饮酒选项，按游戏接下来的可选动作决定。"
-    "kind=picture_frame 是相框。soul_offer 是相框里的灵魂选项，先读 exploration_offer 的名称和效果、"
+    "kind=soul 是藏有灵魂的目标，soul 字段已列出名称、效果和费用，无需逐个查看。kind=picture_frame 是其他相框。soul_offer 是打开后的灵魂选项，先读 exploration_offer 的名称和效果、"
     "双方选项费用与当前金币，再按按钮标签决定是否接受。仅限下一轮的效果不计入本轮。"
     "要对决就与梵（Femme）交谈，推进对白，再选择动作标签为「和梵一决胜负」的选项。"
     "平局会进入后续场景。出现「返回吧台」时回吧台，等游戏加载完成后再继续酒局。"
@@ -241,7 +241,10 @@ class Game:
         hwnd, _ = pukey_input.find_game_window()
         if not hwnd:
             return {"ok": False, "error": "找不到游戏窗口。"}
-        pukey_input.focus(hwnd)
+        if pukey_input.user32.GetForegroundWindow() != hwnd:
+            pukey_input.focus(hwnd)
+            # The game drops keys that arrive right after it gets the focus.
+            sleep(0.4)
         state = self.state()
         # Switching windows takes time, so make sure the screen is still the expected one.
         if state["revision"] != expected_revision or not any(a["id"] == action_id for a in state["actions"]):
@@ -318,7 +321,7 @@ def serve(game):
                         "酒、牌、规则、灵魂、关卡和抽取权重用 get_game_data 查询，不必在对局中试探。",
             "skip": "读状态时自动跳过游戏明确允许跳过的片头和剧情，酒局及菜单选项仍由模型决定。",
             "room": {
-                "interactions": "当前房间可见的交互目标，含游戏提示、是否用过及可用的 action_id。",
+                "interactions": "当前房间可用的交互目标及 action_id，已空的目标不列出。kind=soul 直接给出灵魂名称、效果和费用。",
                 "direct": "用 interact_N 原地触发目标交互，不受距离或朝向限制。",
                 "duel": "与梵交谈，推进对白，再按菜单实际标签选择「和梵一决胜负」。",
                 "picture_frame": "interactions 内 kind=picture_frame 的相框可原地查看；灵魂弹窗提供 exploration_offer、双方按钮及费用。",
