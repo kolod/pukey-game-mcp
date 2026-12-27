@@ -313,7 +313,8 @@ local function readPoint(actor)
     pcall(function()
         local reward, effects = actor.InteractPointData, 0
         reward.RewardEffects:ForEach(function() effects = effects + 1 end)
-        filled = effects > 0 and not actor.bIsInteracted
+        -- bIsInteracted is no use here: it is also set by declining a soul that stays available.
+        filled = effects > 0
         if filled and text(reward.SoulID) ~= "None" then
             soul = {id = text(reward.SoulID), name = text(reward.RewardChoiceTitle),
                 effect = text(reward.RewardChoiceDescriptionSub), cost = reward.RequiredCoin}
