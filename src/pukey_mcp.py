@@ -365,7 +365,8 @@ def serve(game):
                 "cost": "hand_left_cost is the coin price on screen. The price is unknown when the field is missing.",
             },
             "cards_and_glasses": {
-                "cards": "The actual hand. usable means the game allows playing the card; inspect_card_N shows its effect.",
+                "cards": "The actual hand, also listed during drink_offer and rule_offer, so view_hand is not needed there. usable "
+                         "appears only when cards can be played and means the game allows it; inspect_card_N shows its effect.",
                 "discard": "hand_capacity gives the current limit and how many cards are over it. Mark or unmark cards with "
                            "their toggle_action_id, then choose confirm_discard when enough are marked.",
                 "before_shuffle": "The set before shuffling only tells which values are possible, not where they are.",

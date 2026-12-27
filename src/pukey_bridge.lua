@@ -912,6 +912,14 @@ local function snapshot()
                 data.proposed_rule = textsIn(handChoice, 14)
             end
         end
+        -- The hand matters for both offers, so list it here instead of making the player open the hand view.
+        if progress and (data.choice_purpose == "drink_offer" or data.choice_purpose == "rule_offer") then
+            data.cards = {}
+            progress.CurrentSkillItems:ForEach(function(i, wrapper)
+                local item = wrapper:get()
+                if valid(item) then data.cards[#data.cards + 1] = cardDetails(item, i, progress, ruleLibrary) end
+            end)
+        end
         data.hand_left_cost = handChoice.UseMoney and leftCost or (not handChoice.UseMoney and 0 or nil)
         data.hand_right_cost = handChoice.UseMoneyRight and rightCost or (not handChoice.UseMoneyRight and 0 or nil)
         if os.time() < choiceUntil then
