@@ -489,8 +489,10 @@ local function snapshot()
             choices.ChoiceButtons:ForEach(function(index, item)
                 local button = item:get()
                 if valid(button) and button:IsVisible() and button:CanBeNavigated() then
+                    -- The buttons ignore click events. The menu's owner listens to this one,
+                    -- which counts the options from one, as ChoiceButtons does here.
                     add("choose_" .. index, text(button.NavText:GetText()), function()
-                        button:OnButtonClicked()
+                        choices.OnChoiceSelected:Broadcast(index)
                     end)
                 end
             end)
@@ -565,6 +567,16 @@ local function snapshot()
         if tutorialButton and tutorialButton:CanBeNavigated() then
             add("key_enter", "Close tutorial (Enter)", function() end)
             add("tutorial_ok", "OK", function() tutorialButton:OnButtonClicked() end)
+        end
+        return data, handlers
+    end
+    -- The list of collected notes, opened from the room. It covers everything else.
+    local notes = widget("WB_TipsList_C")
+    if notes then
+        data.scene = "notes"
+        data.notes = textsIn(notes, 30)
+        if not notes:IsMenuInputLocked() then
+            add("close_notes", "Close notes", function() notes:OnReturn() end)
         end
         return data, handlers
     end
