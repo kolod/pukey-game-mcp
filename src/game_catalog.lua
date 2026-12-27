@@ -1,4 +1,4 @@
--- Reads the game's own reference data: drinks, cards, rules, souls, levels and odds.
+-- Reads the game's own reference data: drinks, cards, rules, souls, levels, odds and achievements.
 -- The numbers come from the loaded data assets, so they always match the installed game version
 -- and the language it runs in. Nothing here changes the game.
 local MAIN_RULE = "BCS_MainGameRuleDataAsset"
@@ -44,11 +44,12 @@ local function load(reference)
     return valid(object) and object or nil
 end
 
--- All loaded assets of a class except the class defaults, sorted by the given numeric or text key.
+-- All loaded assets of a class, sorted by the given numeric or text key. Only objects from the game
+-- files count: the hand holds temporary copies of cards, and those may have been modified.
 local function assets(class, convert, key)
     local out = {}
     for _, asset in ipairs(FindAllOf(class) or {}) do
-        if valid(asset) and not assetName(asset):find("^Default__") and asset.bIsEnabled then
+        if valid(asset) and asset:GetFullName():find(" /Game/", 1, true) and asset.bIsEnabled then
             out[#out + 1] = convert(asset)
         end
     end
@@ -191,6 +192,53 @@ local function readOpponent()
     return out
 end
 
+-- Plain wording for counters whose meaning is clear. The others are reported by name only.
+local COUNTERS = {
+    FAM_WIN = "Win against Femme", COIN_ZERO = "Have no coins left", MAX_LEVEL = "Reach game level",
+    KEY_SILVER = "Get the Silver Key", KEY_GOLD = "Get the Golden Key",
+    KEY_GODDESS_FRAGMENT = "Get the Goddess Fragment", RABBIT_FOUND = "Find a rabbit",
+    TOILET_SEARCH = "Search the restroom",
+}
+
+-- Every achievement with its condition and progress, hidden ones included. Only reads: the same
+-- subsystem can also unlock achievements and change counters, which must never be done from here.
+local function readAchievements(drinks, cards)
+    local records = FindFirstOf("BCS_AchievementSubsystem")
+    local settings = StaticFindObject("/Script/Bacchus.Default__BCS_DeveloperSettings_Achievement")
+    if not valid(records) or not valid(settings) then return {} end
+    local meaning = {}
+    for id, wording in pairs(COUNTERS) do meaning[id] = wording end
+    settings.Stats:ForEach(function(_, item)
+        local stat = item:get()
+        local id = text(stat.ID)
+        for _, drink in ipairs(drinks) do
+            if drink.id == stat.DrinkID then meaning[id] = "Drink " .. drink.name end
+        end
+        if stat.EndingID > 0 then meaning[id] = "Reach ending " .. stat.EndingID end
+    end)
+    for _, card in ipairs(cards) do meaning[string.format("TRICK_%04d", card.id)] = "Play " .. card.name end
+    return list(settings.Achievements, function(entry)
+        local id = text(entry.ID)
+        local out = {
+            id = id, name = text(records:GetDisplayName(FName(id))),
+            description = text(records:GetDescription(FName(id))), unlocked = records:IsUnlocked(FName(id)),
+        }
+        local stats = list(entry.StatIds, text)
+        if #stats == 0 and text(entry.StatId) ~= "None" then stats = {text(entry.StatId)} end
+        if #stats == 0 then return out end
+        out.counters, out.target, out.progress = stats, entry.StatThreshold, 0
+        for _, stat in ipairs(stats) do out.progress = out.progress + records:GetStatValue(FName(stat)) end
+        if #stats > 1 then
+            out.condition = "Play any Drunken Deception card"
+        elseif stats[1] == "MAX_LEVEL" then
+            out.condition = meaning.MAX_LEVEL .. " " .. entry.StatThreshold
+        else
+            out.condition = meaning[stats[1]]
+        end
+        return out
+    end)
+end
+
 -- Build the whole catalog, or return nil and a message when the game is not ready.
 return function()
     local rule
@@ -209,6 +257,7 @@ return function()
         general = readGeneral(rule),
         opponent_choice = readOpponent(),
     }
+    catalog.achievements = readAchievements(catalog.drinks, catalog.cards)
     rule.FamSkillItemDataAssets:ForEach(function(_, reference)
         local entry = load(reference:get())
         if entry then catalog.rules[#catalog.rules + 1] = readRule(entry, library) end

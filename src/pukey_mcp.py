@@ -101,7 +101,6 @@ class Game:
 
     def __init__(self, mailbox):
         self.mailbox = mailbox.resolve()
-        self._catalog = None
 
     @contextmanager
     def exclusive(self):
@@ -261,22 +260,21 @@ class Game:
         raise RuntimeError(result["error"])
 
     def catalog(self):
-        """Return the game's reference data: read live once per process, else from the saved copy."""
-        if self._catalog is None:
-            try:
-                result = self.request("catalog")
-                if not result["ok"]:
-                    raise RuntimeError(result["error"])
-            except RuntimeError:
-                # Not remembered, so that the next call tries the running game again.
-                if CATALOG_FILE.is_file():
-                    return {"source": "saved", **json.loads(CATALOG_FILE.read_text(encoding="utf-8"))}
-                raise
-            self._catalog = {**result["catalog"], "mechanics": MECHANICS}
-            temp = CATALOG_FILE.with_suffix(".tmp")
-            temp.write_text(json.dumps(self._catalog, ensure_ascii=False, indent=1), encoding="utf-8")
-            temp.replace(CATALOG_FILE)
-        return {"source": "live", **self._catalog}
+        """Return the game's reference data, read live when possible, else from the saved copy."""
+        # Always ask the game first: achievement progress changes during play.
+        try:
+            result = self.request("catalog")
+            if not result["ok"]:
+                raise RuntimeError(result["error"])
+        except RuntimeError:
+            if CATALOG_FILE.is_file():
+                return {"source": "saved", **json.loads(CATALOG_FILE.read_text(encoding="utf-8"))}
+            raise
+        catalog = {**result["catalog"], "mechanics": MECHANICS}
+        temp = CATALOG_FILE.with_suffix(".tmp")
+        temp.write_text(json.dumps(catalog, ensure_ascii=False, indent=1), encoding="utf-8")
+        temp.replace(CATALOG_FILE)
+        return {"source": "live", **catalog}
 
 
 def select_catalog(catalog, section="", name=""):
@@ -348,7 +346,8 @@ def serve(game):
         """Look up the game's own reference data instead of probing for it in play.
 
         Sections: drinks, cards, rules, souls, levels, player_levels, general (drink set odds, limits),
-        opponent_choice (raw tuning values), mechanics (rules known from play). Without arguments it lists what each section holds.
+        opponent_choice (raw tuning values), mechanics (rules known from play),
+        achievements (conditions and progress, hidden ones included). Without arguments it lists what each section holds.
         name filters entries by part of their name, in the language the game runs in.
         """
         return select_catalog(game.catalog(), section, name)
