@@ -45,7 +45,7 @@ Glasses are numbered from left to right as shown on screen. The same set of drin
 - `rules` lists all active rules and their effects; `proposed_rules` lists the rules in the currently visible proposal.
 - `cards` lists the hand with levels, thresholds and effects, also while a drink set or a rule is offered, so opening the hand view is not needed to decide.
 - `key_pickup` appears when Femme gives the keys back after the third win on level 3. Take each key with its `pick_key_N` action. If the game does not react, `pick_status` becomes `ignored` and `key_enter` is offered instead.
-- `coin_flip` distinguishes between spinning and the result. Depending on the actions available, stop the coin immediately, or wait for heads or tails before stopping when the game offers those actions. If the game does not react to the stop, `stop_status` becomes `ignored` and `key_enter` presses Enter in the game window instead.
+- `coin_flip` distinguishes between spinning and the result. The side that lands is the one the animation shows when the coin is stopped. `stop_coin_flip` stops at once, while `stop_coin_flip_front` and `stop_coin_flip_back` wait for heads or tails. The game reacts only to a real key here, so these actions bring its window to the foreground and press Enter.
 - If "Back to the Bar" appears after a draw, automatic play performs that action and reads the scene again.
 - The in-game overlay only shows action captions. Round and turn information is still returned through MCP.
 

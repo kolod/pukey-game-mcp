@@ -40,6 +40,9 @@ user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
 user32.SetForegroundWindow.argtypes = [wintypes.HWND]
 user32.GetForegroundWindow.restype = wintypes.HWND
+user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+kernel32.GetCurrentThreadId.restype = wintypes.DWORD
 user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.BringWindowToTop.argtypes = [wintypes.HWND]
 kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
@@ -127,10 +130,19 @@ def find_game_window():
 
 
 def focus(hwnd):
-    """Restore the window and bring it to the front; Windows may refuse the focus change."""
+    """Restore the window and bring it to the front; Windows may still refuse the focus change."""
     user32.ShowWindow(hwnd, SW_RESTORE)
-    user32.BringWindowToTop(hwnd)
-    return bool(user32.SetForegroundWindow(hwnd))
+    # Windows lets only the active window's thread hand the focus over, so join that thread for a moment.
+    current = user32.GetForegroundWindow()
+    owner = user32.GetWindowThreadProcessId(current, None) if current else 0
+    here = kernel32.GetCurrentThreadId()
+    joined = bool(owner and owner != here and user32.AttachThreadInput(owner, here, True))
+    try:
+        user32.BringWindowToTop(hwnd)
+        return bool(user32.SetForegroundWindow(hwnd))
+    finally:
+        if joined:
+            user32.AttachThreadInput(owner, here, False)
 
 
 def tap(name, pause=0.12):

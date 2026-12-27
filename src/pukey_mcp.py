@@ -49,15 +49,19 @@ MECHANICS = {
                     "the paid ones cost 30, 60, 90 and 120 coins.",
     "discard_refund": "Each card discarded over the hand limit gives 20 coins.",
     "trick_tax": "On level 3 Trick Tax took 100 coins for each card played.",
+    "coin_flip": "The coin is not random: the side on screen when it is stopped is the side that lands. Heads (front) "
+                 "makes the glass Water (-3), tails (back) makes it Hellspirytus (9).",
 }
-# Advice that worked on level 3. Unlike MECHANICS these are judgements, not rules of the game.
+# Advice that worked on levels 2 and 3. Unlike MECHANICS these are judgements, not rules of the game.
 TACTICS = {
     "one_check": "With one Check prefer a 5/1/1 set. If it finds the 5, Double-Fist on the other two leaves the 5 for "
                  "Femme; if it finds a 1, drink that one.",
+    "finish_with_two": "When a 5 would finish Femme and a Check finds the 1 of a 5/5/1 set, Double-Fist on the 1 and "
+                       "either 5 still leaves her a 5. Do it only if 6 keeps you below your limit.",
     "two_checks": "With two Checks prefer 5/5/1: they always locate the 1, and Femme is left with a 5.",
     "bell_timing": "Keep Bell of Confusion for turns when both glasses left for Femme are strong.",
-    "heaven_or_hell": "Flip the coin before choosing: drink the glass if it becomes Water, leave it for Femme if it "
-                      "becomes Hellspirytus. Best when a weak glass is already known.",
+    "heaven_or_hell": "Flip the coin before choosing a glass, and choose the side: stop_coin_flip_back to leave Femme a "
+                      "9, stop_coin_flip_front to drink Water yourself. Best when a weak glass is already known.",
     "armageddon": "Armageddon suits a hand with Checks and a Bell: find the Water and leave 9 or 18 for Femme. It is "
                   "dangerous near your own limit without a Check.",
 }
@@ -130,9 +134,10 @@ RULES = (
     "discard screen does not play cards. Do not invent unknown drink values or win rates. "
     "\nKeys. After the third win on level 3 Femme gives the keys back: in scene=key_pickup take each one with its "
     "pick_key action. If pick_status is ignored, use key_enter. "
-    "\nCoin flip. In scene=coin_flip use the stop actions listed in actions. When the game lets you follow the "
-    "animation, the bridge can wait for a given side. If stop_status is ignored, use key_enter. Only "
-    "coin_flip.stage=result or last_coin_flip shows the side that actually landed. Do not guess the result when it is not reliably known which effect belongs to which side. "
+    "\nCoin flip. In scene=coin_flip use the stop actions listed in actions. The side that lands is the one shown "
+    "when the coin is stopped, so stop_coin_flip_front and stop_coin_flip_back wait for the side you want. Only "
+    "coin_flip.stage=result or last_coin_flip shows the side that actually landed. If neither side action is offered, the "
+    "result cannot be chosen; use stop_coin_flip. "
 )
 
 
@@ -257,6 +262,8 @@ class Game:
                 if monotonic() >= deadline:
                     return {**sent, "confirmed": False, "state": after}
                 sleep(0.15)
+        if action_id.startswith("stop_coin_flip"):
+            return self.stop_coin(action_id, reason)
         result = self.request("act", revision, action_id, reason)
         if not action_id.startswith("interact_") or not result["ok"]:
             return result
@@ -277,8 +284,50 @@ class Game:
         return {**result, "ok": False, "dispatched": True,
                 "error": "The interaction was sent, but the game did not confirm the target. Read the current state.", "state": state}
 
-    def press_input(self, action_id, expected_revision):
-        """Send a real key press after checking that the game has the focus and is unchanged."""
+    def stop_coin(self, action_id, reason=""):
+        """Stop the spinning coin with a real Enter, at the wanted side when one is asked for."""
+        signal = self.mailbox / "coin-ready.txt"
+        for attempt in range(3):
+            # Take the focus first: switching windows later would miss the wanted side.
+            pukey_input, _ = self.focus_game()
+            if not pukey_input:
+                return {"ok": False, "error": "Cannot bring the game window to the foreground to stop the coin."}
+            signal.unlink(missing_ok=True)
+            # Coins being counted on screen change the revision, but the coin is the same one, so read it again.
+            for _ in range(5):
+                state = self.state()
+                if not any(action["id"] == action_id for action in state["actions"]):
+                    return {"ok": False, "error": "The coin can no longer be stopped this way.", "state": state}
+                result = self.request("act", state["revision"], action_id, reason)
+                if result["ok"]:
+                    break
+            else:
+                return result
+            if action_id != "stop_coin_flip":
+                deadline = monotonic() + 4
+                while not signal.exists():
+                    if monotonic() >= deadline:
+                        # Pressing now could land the other side, so leave the choice to the caller.
+                        return {**result, "ok": False, "error": "The wanted side was not seen. Try again or use "
+                                                                "stop_coin_flip.", "state": self.state()}
+                    sleep(0.001)
+            pukey_input.tap("enter")
+            signal.unlink(missing_ok=True)
+            deadline = monotonic() + 2.5
+            while True:
+                state = self.state()
+                face = state.get("coin_flip", {}).get("face")
+                if face or state["scene"] != "coin_flip":
+                    face = face or state.get("last_coin_flip", {}).get("face")
+                    return {**result, "input_sent": True, "face": face, "attempts": attempt + 1}
+                if monotonic() >= deadline:
+                    break
+                sleep(0.1)
+        return {**result, "ok": False, "error": "The coin is still spinning. Read the current state.", "state": state}
+
+    @staticmethod
+    def focus_game():
+        """Bring the game window to the front; return the input module and the window, or two Nones."""
         # The module lives next to this script; the MCP server may be started from anywhere.
         here = str(Path(__file__).resolve().parent)
         if here not in sys.path:
@@ -287,11 +336,20 @@ class Game:
 
         hwnd, _ = pukey_input.find_game_window()
         if not hwnd:
-            return {"ok": False, "error": "Cannot find the game window."}
-        if pukey_input.user32.GetForegroundWindow() != hwnd:
+            return None, None
+        for _ in range(3):
+            if pukey_input.user32.GetForegroundWindow() == hwnd:
+                return pukey_input, hwnd
             pukey_input.focus(hwnd)
             # The game drops keys that arrive right after it gets the focus.
             sleep(0.4)
+        return (pukey_input, hwnd) if pukey_input.user32.GetForegroundWindow() == hwnd else (None, None)
+
+    def press_input(self, action_id, expected_revision):
+        """Send a real key press after checking that the game has the focus and is unchanged."""
+        pukey_input, hwnd = self.focus_game()
+        if not pukey_input:
+            return {"ok": False, "error": "Cannot find the game window or bring it to the foreground."}
         state = self.state()
         # Switching windows takes time, so make sure the screen is still the expected one.
         if state["revision"] != expected_revision or not any(a["id"] == action_id for a in state["actions"]):
@@ -401,9 +459,9 @@ def serve(game):
             },
             "decision": "Pass reason, risk and expected when changing drinks or rules, choosing a glass or playing a card. "
                         "Verify the change with get_state once the game has accepted the action.",
-            "coin_flip": "stop_coin_flip stops at once. When stop_coin_flip_front/back is offered, the bridge waits for that side "
-                         "in the animation before stopping. stop_status=ignored means the game did not react: use key_enter, "
-                         "which presses Enter in the game window. Then read the actual result.",
+            "coin_flip": "stop_coin_flip stops at once; stop_coin_flip_front/back wait until the animation shows that side. "
+                         "All of them press Enter in the game window, so it comes to the foreground. The reply gives the "
+                         "side that landed in face.",
         }
 
     @server.tool(structured_output=True)

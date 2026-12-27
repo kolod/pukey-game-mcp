@@ -257,36 +257,33 @@ local lastRoomInteraction
 local choiceUntil = 0
 local drawJourney = false
 local lastDrawKey
-local coinStop
+local coinWatch
 local lastCoinResult
 -- The last key picked up from the table and until when the game may take to react.
 local keyPick
 
--- Call the blueprint event bound to the coin button, just like a real press.
-local function pressCoin(widget)
-    widget["BndEvt__WB_CoinFlip_Button_24_K2Node_ComponentBoundEvent_0_OnButtonPressedEvent__DelegateSignature"](widget)
-end
-
--- Watch the spinning coin and press stop once the wanted face is showing.
--- Gives up after four seconds or when the coin leaves the screen.
-local function scheduleCoinStop(coin, front)
-    local state = {widget = fullName(coin), status = "waiting", deadline = os.time() + 4}
-    coinStop = state
-    local handle
+-- Watch the spinning coin and tell the client when the wanted side comes up, by writing coin-ready.txt.
+-- The game ignores the coin's events when they are called from here and reacts only to a real key, so the
+-- client presses Enter at that moment. The side that lands is the one the animation shows then. The signal
+-- is given when the side appears, which leaves the longest time to press. Gives up after four seconds.
+local function watchCoin(coin, front)
+    local state = {deadline = os.time() + 4}
+    coinWatch = state
+    local handle, last
     handle = LoopInGameThreadWithDelay(8, function()
-        if coinStop ~= state or not valid(coin) or not coin:IsInViewport() or not shown(coin)
+        if coinWatch ~= state or not valid(coin) or not coin:IsInViewport() or not shown(coin)
             or os.time() >= state.deadline then
             CancelDelayedAction(handle)
-            state.status = "expired"
             return
         end
         local ok, face = pcall(function() return coin["IsCurrentFront?"](coin) end)
-        if ok and type(face) == "boolean" and face == front then
+        if not ok or type(face) ~= "boolean" then return end
+        if last ~= nil and last ~= face and face == front then
             CancelDelayedAction(handle)
-            local pressed = pcall(pressCoin, coin)
-            state.status = pressed and "sent" or "expired"
-            state.deadline = os.time() + 3
+            local signal = io.open(mailbox .. "/coin-ready.txt", "w")
+            if signal then signal:close() end
         end
+        last = face
     end)
 end
 
@@ -752,30 +749,19 @@ local function snapshot()
         return data, handlers
     elseif coin then
         data.scene = "coin_flip"
-        local key = fullName(coin)
-        local stop = coinStop and coinStop.widget == key and coinStop or nil
-        -- The coin still spins well after a press was sent, so the game did not react to the event.
-        if stop and stop.status == "sent" and os.time() >= stop.deadline then
-            stop.status = "ignored"
-        end
-        local canStop = valid(coin.Button_24) and shown(coin.Button_24) and coin.Button_24:GetIsEnabled()
-        data.coin_flip = {stage = "spinning", stop_status = stop and stop.status or nil}
-        if canStop and stop and stop.status == "ignored" then
-            -- A real key press works where the button event does not.
-            add("key_enter", "Stop the coin (Enter)", function() end)
-        elseif canStop and (not stop or stop.status == "expired") then
-            add("stop_coin_flip", "Stop the coin", function()
-                pressCoin(coin)
-                coinStop = {widget = key, status = "sent", deadline = os.time() + 3}
-            end)
+        data.coin_flip = {stage = "spinning"}
+        if valid(coin.Button_24) and shown(coin.Button_24) and coin.Button_24:GetIsEnabled() then
+            -- The client presses Enter for all three; the handlers only prepare the signal.
+            add("stop_coin_flip", "Stop the coin", function() end)
+            -- Without the animation the game draws the side at random, so there is nothing to wait for.
             if coin.bUseFallbackResult == false then
-                add("stop_coin_flip_front", "Stop the coin on heads", function() scheduleCoinStop(coin, true) end)
-                add("stop_coin_flip_back", "Stop the coin on tails", function() scheduleCoinStop(coin, false) end)
+                add("stop_coin_flip_front", "Stop the coin on heads", function() watchCoin(coin, true) end)
+                add("stop_coin_flip_back", "Stop the coin on tails", function() watchCoin(coin, false) end)
             end
         end
         return data, handlers
     else
-        coinStop = nil
+        coinWatch = nil
     end
     -- Story scenes, skipped only through the game's own skip feature.
     local comicSkip = widget("WB_ComicEvent_C") and find("BCS_ChobiComicSkipSubsystem")
