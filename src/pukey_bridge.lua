@@ -102,7 +102,8 @@ local function rounded(number)
     return math.floor(number + 0.5)
 end
 
-local bootStarted = false
+-- When the start screen may be asked to continue, by os.time(); nil until it has been seen.
+local bootReadyAt
 
 local function fullName(object)
     local ok, name = pcall(function() return object:GetFullName() end)
@@ -521,11 +522,17 @@ local function snapshot()
         data.scene = "boot"
         if valid(boot.SkipButton) and boot.SkipButton:IsSkipAvailable() then
             add("skip_intro", "Skip intro", function() boot.SkipButton:HandleButtonClicked() end)
-        elseif not bootStarted then
-            add("continue_boot", "Continue past the start screen", function()
-                boot:RequestStart()
-                bootStarted = true
-            end)
+        else
+            -- The warning ignores input for its first half second (MinInputTime) and then waits for
+            -- a click forever. So wait before asking, and offer it again if the screen is still there.
+            -- An accepted request takes about six seconds, and asking again meanwhile restarts it.
+            bootReadyAt = bootReadyAt or os.time() + 2
+            if os.time() >= bootReadyAt then
+                add("continue_boot", "Continue past the start screen", function()
+                    boot:RequestStart()
+                    bootReadyAt = os.time() + 10
+                end)
+            end
         end
         return data, handlers
     end

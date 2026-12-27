@@ -81,10 +81,29 @@ $privateUserDir = Join-Path $copy 'McpUser'
 $env:PUKEY_MCP_DIR = $mailbox.Replace('\', '/')
 $env:SteamAppId = '4150720'
 $style = if ($Visible) { 'Normal' } else { 'Hidden' }
-$process = Start-Process -FilePath (Join-Path $copy $gameExe) -WorkingDirectory $copy `
-    -ArgumentList @("-UserDir=`"$privateUserDir`"", '-windowed', "-ResX=$Width", "-ResY=$Height") `
-    -PassThru -WindowStyle $style
-Write-Output "Game launcher PID $($process.Id)"
+# Now and then the game freezes on its first frames with the bridge silent. The bridge writes
+# hud.json as soon as it runs, so a missing file means a frozen start, which a relaunch cures.
+$hud = Join-Path $mailbox 'hud.json'
+$attempts = 3
+for ($attempt = 1; $attempt -le $attempts; $attempt++) {
+    Remove-Item -LiteralPath $hud -Force -ErrorAction SilentlyContinue
+    $process = Start-Process -FilePath (Join-Path $copy $gameExe) -WorkingDirectory $copy `
+        -ArgumentList @("-UserDir=`"$privateUserDir`"", '-windowed', "-ResX=$Width", "-ResY=$Height") `
+        -PassThru -WindowStyle $style
+    Write-Output "Game launcher PID $($process.Id)"
+    $deadline = (Get-Date).AddSeconds(30)
+    while (!(Test-Path -LiteralPath $hud) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    if (Test-Path -LiteralPath $hud) { break }
+    if ($attempt -eq $attempts) {
+        Write-Warning "The bridge did not respond after $attempts launches. The game was left running."
+        break
+    }
+    Write-Warning 'The bridge did not respond within 30 seconds. Restarting the game.'
+    # Only this private copy is stopped, never the original Steam game.
+    Get-Process -Name 'PUKEY_GODDESS_SHOT_TRICK*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -like "$copy\*" } | Stop-Process -Force
+    Start-Sleep -Seconds 2
+}
 Write-Output "Local MCP mailbox $mailbox"
 Write-Output "Game resolution ${Width}x${Height}"
 
