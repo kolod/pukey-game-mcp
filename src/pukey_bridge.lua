@@ -369,9 +369,9 @@ local function discardState(data, add, panel, progress, library, locked)
         data.cards[#data.cards + 1] = entry
         if canAct and (entry.selected or data.discard_remaining > 0) then
             local id = "toggle_discard_" .. index
-            local label = string.format("第 %d 张「%s」", index, entry.name)
+            local label = string.format("card %d (%s)", index, entry.name)
             entry.toggle_action_id = id
-            add(id, (entry.selected and "取消弃掉" or "标记弃掉") .. label, function()
+            add(id, (entry.selected and "Keep " or "Mark for discard: ") .. label, function()
                 selection:Toggle(item)
                 if selection:IsSelected(item) == entry.selected then
                     return "游戏没有改变这张牌的弃牌标记。"
@@ -381,7 +381,7 @@ local function discardState(data, add, panel, progress, library, locked)
         end
     end)
     if data.discard_can_confirm then
-        add("confirm_discard", "确认弃掉第 " .. table.concat(selectedIndices, "、") .. " 张牌", function()
+        add("confirm_discard", "Discard marked cards: " .. table.concat(selectedIndices, ", "), function()
             local confirmed = panel:ConfirmDiscard()
             if confirmed == false then return "游戏未接受弃牌确认。" end
             discardLockedUntil = os.time() + 2
@@ -427,9 +427,9 @@ local function snapshot()
             if okText and tonumber(value) then data.coins = tonumber(value) end
         end
         local handButton = not locked and buttonIn("WB_MainGame_HandCheckButton_C")
-        if handButton then add("view_hand", "查看手牌", press(handButton)) end
+        if handButton then add("view_hand", "View hand", press(handButton)) end
         local statusButton = buttonIn("WB_MainGame_StatusCheckButton_C")
-        if statusButton then add("view_status", "查看状态", press(statusButton)) end
+        if statusButton then add("view_status", "View status", press(statusButton)) end
     end
     -- These panels are children of the HUD, so IsInViewport is false even when they are drawn.
     local bonusPanel = find("WB_MainGame_DrinkDeckBonus_C")
@@ -439,7 +439,7 @@ local function snapshot()
     if handPanel and shown(handPanel) then
         data.hand = textsIn(handPanel, 10)
         local closeButton = buttonIn("WB_MainGame_HandCheck_C")
-        if closeButton then add("close_hand", "关闭手牌", press(closeButton)) end
+        if closeButton then add("close_hand", "Close hand", press(closeButton)) end
     end
 
     -- Menus and startup screens.
@@ -468,7 +468,7 @@ local function snapshot()
         data.scene = "title"
         if not title:IsMenuInputLocked() and title.Button_Continue:IsVisible()
             and title.Button_Continue.NavButton:GetIsEnabled() then
-            add("continue_game", "继续游戏", function()
+            add("continue_game", "Continue game", function()
                 title["BndEvt__WB_Title_Button_Continue_K2Node_ComponentBoundEvent_6_OnPressedEvent__DelegateSignature"](title)
             end)
         end
@@ -476,9 +476,9 @@ local function snapshot()
     elseif boot then
         data.scene = "boot"
         if valid(boot.SkipButton) and boot.SkipButton:IsSkipAvailable() then
-            add("skip_intro", "跳过片头", function() boot.SkipButton:HandleButtonClicked() end)
+            add("skip_intro", "Skip intro", function() boot.SkipButton:HandleButtonClicked() end)
         elseif not bootStarted then
-            add("continue_boot", "继续启动画面", function()
+            add("continue_boot", "Continue past the start screen", function()
                 boot:RequestStart()
                 bootStarted = true
             end)
@@ -494,7 +494,7 @@ local function snapshot()
     if gameMenu then
         data.scene = "menu"
         data.menu = textsIn(gameMenu, 12)
-        add("key_esc", "关闭菜单", function() end)
+        add("key_esc", "Close menu", function() end)
         return data, handlers
     end
     -- Game-over / level-up screen: the run is over until its OK button is pressed.
@@ -506,10 +506,10 @@ local function snapshot()
         if gauge then data.progress = textsIn(gauge, 6) end
         local accept = buttonIn("WB_LevelUpOk_C") or buttonIn("WB_CommonButton_C")
         if accept then
-            add("game_over_ok", "确定", press(accept))
+            add("game_over_ok", "OK", press(accept))
         end
         -- The on-screen OK is a bare widget with no callable button, so Enter is the reliable way.
-        add("key_enter", "确定并返回", function() end)
+        add("key_enter", "Confirm and return", function() end)
         return data, handlers
     end
 
@@ -530,7 +530,7 @@ local function snapshot()
             end
         end
         if tutorialButton and tutorialButton:CanBeNavigated() then
-            add("key_enter", "按确认键关闭教学", function() end)
+            add("key_enter", "Close tutorial (Enter)", function() end)
             add("tutorial_ok", "OK", function() tutorialButton:OnButtonClicked() end)
         end
         return data, handlers
@@ -613,13 +613,13 @@ local function snapshot()
         local canStop = valid(coin.Button_24) and shown(coin.Button_24) and coin.Button_24:GetIsEnabled()
         data.coin_flip = {stage = "spinning", stop_status = stop and stop.status or nil}
         if canStop and (not stop or stop.status == "expired") then
-            add("stop_coin_flip", "停下硬币", function()
+            add("stop_coin_flip", "Stop the coin", function()
                 pressCoin(coin)
                 coinStop = {widget = key, status = "sent", deadline = os.time() + 3}
             end)
             if coin.bUseFallbackResult == false then
-                add("stop_coin_flip_front", "等到正面时按停", function() scheduleCoinStop(coin, true) end)
-                add("stop_coin_flip_back", "等到反面时按停", function() scheduleCoinStop(coin, false) end)
+                add("stop_coin_flip_front", "Stop the coin on heads", function() scheduleCoinStop(coin, true) end)
+                add("stop_coin_flip_back", "Stop the coin on tails", function() scheduleCoinStop(coin, false) end)
             end
         end
         return data, handlers
@@ -633,7 +633,7 @@ local function snapshot()
         return data, handlers
     elseif comicSkip and comicSkip:CanSkip() then
         data.scene = "comic"
-        add("skip_comic", "跳过剧情", function()
+        add("skip_comic", "Skip story scene", function()
             if not comicSkip:RequestSkip() then return "游戏暂未接受跳过。" end
         end)
         return data, handlers
@@ -642,7 +642,7 @@ local function snapshot()
     local trickReturn = widget("WB_Common_TrickCancelButton_C")
     local canReturnFromCard = trickReturn and not locked and trickReturn:IsSkipAvailable()
     if canReturnFromCard then
-        add("return_from_card", "返回", function()
+        add("return_from_card", "Return", function()
             trickReturn:HandleButtonClicked()
         end)
     end
@@ -650,11 +650,11 @@ local function snapshot()
     local commonButton = widget("WB_CommonButton_C")
     if commonButton and not locked then
         local accept = buttonIn("WB_CommonButton_C")
-        if accept then add("accept", "确定", press(accept)) end
+        if accept then add("accept", "OK", press(accept)) end
         local _, navText = pcall(function() return commonButton.NavText end)
         local label = labelText(navText) or (accept and childText(accept))
         if label == "OK" or label == "确定" or label == "确认" then
-            add("key_enter", "按确认键（OK）", function() end)
+            add("key_enter", "Press OK (Enter)", function() end)
         end
     end
     local preTurn = widget("WB_MainGame_BeforeStart_V2_C")
@@ -740,13 +740,13 @@ local function snapshot()
             data.choice_pending = true
             return data, handlers
         end
-        -- "查看手牌" lives inside this same panel. The game only enables it in some phases,
+        -- "View hand" lives inside this same panel. The game only enables it in some phases,
         -- so it is offered only while the underlying button is actually clickable.
         local checkOpen = nil
         pcall(function() checkOpen = handChoice.HandCheckButton.OpenButton end)
         if valid(checkOpen) then
             local okEnabled, openEnabled = pcall(function() return checkOpen:GetIsEnabled() end)
-            if okEnabled and openEnabled then add("view_hand", "查看手牌", press(checkOpen)) end
+            if okEnabled and openEnabled then add("view_hand", "View hand", press(checkOpen)) end
         end
         if not handChoice:IsMenuInputLocked() then
             if handChoice.NavButtonLeft:IsVisible() and handChoice.NavButtonLeft:CanBeNavigated() then
@@ -801,7 +801,7 @@ local function snapshot()
             if card and valid(active) and fullName(active) == fullName(card) then
                 data.preview_card = i
             elseif card and card.CanSelect then
-                add("inspect_card_" .. i, "查看牌效 " .. name, function()
+                add("inspect_card_" .. i, "Inspect card: " .. name, function()
                     card:SetUserFocus(preTurn:GetOwningPlayer())
                     preTurn:OnFocused_Event(card)
                 end)
@@ -809,7 +809,7 @@ local function snapshot()
             if enabled then
                 local id = "use_card_" .. i
                 entry.action = id
-                add(id, "出牌 " .. name, function() preTurn:OnSelected_Event(card) end)
+                add(id, "Play card: " .. name, function() preTurn:OnSelected_Event(card) end)
             end
         end) end
         local detail = preTurn.WB_CommonDialogue
@@ -855,7 +855,7 @@ local function snapshot()
                     if injected then injected() end
                 end
             end
-            add("advance_dialogue", "继续对话", nextLine)
+            add("advance_dialogue", "Continue dialogue", nextLine)
             return data, handlers
     end
         end
@@ -892,10 +892,10 @@ local function snapshot()
             local entry = {point_id = point, label = label, used = actor.bIsInteracted == true}
             if title ~= "" then entry.description = title end
             if label == "交谈" or label == "Talk" or label == "話す" then
-                entry.name = "梵"
+                entry.name = "Bartender"
                 entry.kind = "talk"
             elseif label == "返回吧台" or label == "Return to the Bar" or label == "バーへ戻る" then
-                entry.name = "吧台"
+                entry.name = "Bar"
                 entry.kind = "return_to_bar"
             else
                 local ok, mesh = pcall(function()
@@ -904,13 +904,13 @@ local function snapshot()
                 local picture = ok and mesh:match("SM_Picture(%d+)[%.]")
                 if picture then
                     entry.kind = "picture_frame"
-                    entry.name = "相框 " .. picture
+                    entry.name = "Picture frame " .. picture
                 end
             end
             if not locked and not data.interaction_pending and actor:CanAcceptInteractInput() then
                 local id = "interact_" .. index
                 entry.action_id = id
-                local targetLabel = entry.name or entry.description or ("场景目标 " .. tostring(point))
+                local targetLabel = entry.name or entry.description or ("Target " .. tostring(point))
                 add(id, label .. " · " .. targetLabel, function()
                     local wasUsed = actor.bIsInteracted
                     local previousActor = fullName(search.CurrentInteractingObject)
@@ -980,7 +980,7 @@ local function snapshot()
                 end
                 data.glasses[#data.glasses + 1] = entry
                 if eligible then
-                    local title = cardTargeting and "对第 " .. i .. " 杯使用牌效" or "选择并确认第 " .. i .. " 杯"
+                    local title = cardTargeting and "Use the card on glass " .. i or "Choose glass " .. i
                     local id = "select_glass_" .. i
                     entry.action_id = id
                     add(id, title, function()
@@ -992,12 +992,12 @@ local function snapshot()
                     data.selected_glass = i
                     if eligible then
                         -- Clicking the glass in game calls Select with the player controller.
-                        add("confirm_glass", cardTargeting and "对第 " .. i .. " 杯使用牌效" or "确认第 " .. i .. " 杯", function()
+                        add("confirm_glass", cardTargeting and "Use the card on glass " .. i or "Confirm glass " .. i, function()
                             glass.actor:ReceiveActorOnClicked({KeyName = FName("LeftMouseButton")})
                         end)
                     end
                 elseif eligible then
-                    add("focus_glass_" .. i, "聚焦第 " .. i .. " 杯", function()
+                    add("focus_glass_" .. i, "Focus glass " .. i, function()
                         selection:SetSelectedActor(glass.actor)
                     end)
                 end

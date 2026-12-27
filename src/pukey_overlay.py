@@ -52,15 +52,26 @@ GA_ROOT = 2
 
 
 def wrap_text(text, font, limit):
-    """Hard-wrap with real font metrics: Tk only breaks at spaces, which mangles Chinese lines."""
+    """Wrap with real font metrics: between words, or between any two Chinese characters."""
     lines = []
     for raw in text.splitlines():
         line = ""
-        for char in raw:
-            if line and font.measure(line + char) > limit:
-                lines.append(line)
+        # A token is a run of spaces, a whole word, or a single CJK character.
+        for token in re.findall(r"\s+|[^\s\u2E80-\uFFFF]+|.", raw):
+            if font.measure(line + token) <= limit:
+                line += token
+                continue
+            if line:
+                lines.append(line.rstrip())
                 line = ""
-            line += char
+            if token.isspace():
+                continue
+            # A word wider than the whole overlay still has to be split.
+            for char in token:
+                if line and font.measure(line + char) > limit:
+                    lines.append(line)
+                    line = ""
+                line += char
         lines.append(line)
     # Chinese typesetting never starts a line with closing punctuation, so pull the previous
     # glyph down instead of leaving it dangling.
@@ -161,10 +172,10 @@ class Overlay:
             text = plan
         elif last.get("label"):
             label = str(last["label"])
-            reason = re.sub(r"^(?:因为|理由|依据)[：:，,\s]*", "", str(last.get("reason") or "").strip())
+            reason = re.sub(r"^(?:(?:因为|理由|依据)[：:，,\s]*|Reason:\s*)", "", str(last.get("reason") or "").strip())
             if reason and not reason.endswith(("。", "！", "？", "…", ".", "!", "?")):
-                reason += "。"
-            text = f"我选「{label}」。{reason}"
+                reason += "."
+            text = f"I choose “{label}”. {reason}".rstrip()
         else:
             return ""
         if len(text) > self.max_chars:
