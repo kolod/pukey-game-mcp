@@ -47,6 +47,7 @@ MECHANICS = {
     "last_call": "Last Call only matters when Femme could reach her limit on the turn it is active.",
     "change_price": "One or more changes per turn are free; hand_left_cost shows the price of the next one. On level 3 "
                     "the paid ones cost 30, 60, 90 and 120 coins.",
+    "demons_decree": "Under Demon's Decree the drink Femme takes lowers her intoxication, so a 9 took 9 away.",
     "discard_refund": "Each card discarded over the hand limit gives 20 coins.",
     "trick_tax": "On level 3 Trick Tax took 100 coins for each card played.",
     "coin_flip": "The coin is not random: the side on screen when it is stopped is the side that lands. Heads (front) "
@@ -56,8 +57,9 @@ MECHANICS = {
 TACTICS = {
     "one_check": "With one Check prefer a 5/1/1 set. If it finds the 5, Double-Fist on the other two leaves the 5 for "
                  "Femme; if it finds a 1, drink that one.",
-    "finish_with_two": "When a 5 would finish Femme and a Check finds the 1 of a 5/5/1 set, Double-Fist on the 1 and "
-                       "either 5 still leaves her a 5. Do it only if 6 keeps you below your limit.",
+    "finish_with_two": "When a 5 would finish Femme, a 5/5/1 set with one Check and Double-Fist always wins if 6 keeps "
+                       "you below your limit: if the Check finds the 1, drink it with either 5; if it finds a 5, leave "
+                       "that one for her and drink the other two.",
     "two_checks": "With two Checks prefer 5/5/1: they always locate the 1, and Femme is left with a 5.",
     "bell_timing": "Keep Bell of Confusion for turns when both glasses left for Femme are strong.",
     "heaven_or_hell": "Flip the coin before choosing a glass, and choose the side: stop_coin_flip_back to leave Femme a "
@@ -68,7 +70,10 @@ TACTICS = {
     "triple": "Triple or Double is worth accepting while even the strongest multiplied glass keeps you below your limit. "
               "With a Check it moves Femme by 15 in one turn.",
     "armageddon": "Armageddon suits a hand with Checks and a Bell: find the Water and leave 9 or 18 for Femme. It is "
-                  "dangerous near your own limit without a Check.",
+                  "dangerous near your own limit without a Check. With only one Check take a set with two Waters: "
+                  "whichever glass it shows, you then know a Water. If it shows the 9, Double-Fist on both Waters.",
+    "no_checks": "Without a Check take the weakest set on offer, with Lucifabsinthe or Belphemead if possible, and use the "
+                 "turn to collect cards.",
 }
 # Native skip actions that get_state applies without asking the model.
 AUTO_SKIP_IDS = ("skip_intro", "skip_comic")
