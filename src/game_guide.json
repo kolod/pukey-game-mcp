@@ -12,7 +12,7 @@
  ],
  "endings": [
   {"name": "PERDITION", "how": "Lose a match with no candles left. Confirmed in play. The result screen then offers Title Screen or New Game; the save keeps the old story until New Game is chosen."},
-  {"name": "LUSSURIA", "how": "Spend a third night in Femme's room: win by Overkill on level 3 or later and enter the room, three times. Guides differ on the details. In play the save counted each night (OneNightCount), up to two so far, the second one without any new scene."},
+  {"name": "LUSSURIA", "how": "Spend a third night in Femme's room: win by Overkill on level 3 or later and enter the room, three times. Confirmed in play with three nights after three Overkill wins in a row on level 3; the save counts them in OneNightCount."},
   {"name": "RIVEDER LE STELLE", "how": "Recover both keys on level 3, talk to Femme and choose 'I want to open the door' with fewer than three Cursed Souls. Confirmed in play with at most one Cursed Soul: after the credits the game returns to the room with the keys, wins and coins kept."},
   {"name": "I'm In", "how": "Open the same door while holding all three Cursed Souls."},
   {"name": "DARLING DIED", "how": "Lose by Overkill with a candle left, then climb the restroom stairs. The fall is random."},
