@@ -630,6 +630,15 @@ local function snapshot()
         end
         return data, handlers
     end
+    -- Souls that raise the limit, the hand or the candles show the new stats in another window instead.
+    -- Its OK button has the focus, so a real Enter closes it.
+    local soulStats = widget("WB_SoulResult_C")
+    if soulStats then
+        data.scene = "soul_result"
+        data.soul_stats = textsIn(soulStats, 12)
+        add("key_enter", "OK (Enter)", function() end)
+        return data, handlers
+    end
     -- Game-over / level-up screen: the run is over until its OK button is pressed.
     local gameOver = widget("WB_GameOver_C")
     if gameOver then
