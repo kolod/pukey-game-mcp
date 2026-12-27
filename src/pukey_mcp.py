@@ -106,8 +106,8 @@ RULES = (
     "play it only when you would otherwise probably lose, and discard it first when the hand is over its limit. The "
     "discard screen does not play cards. Do not invent unknown drink values or win rates. "
     "\nCoin flip. In scene=coin_flip use the stop actions listed in actions. When the game lets you follow the "
-    "animation, the bridge can wait for a given side. Only coin_flip.stage=result or last_coin_flip shows the side "
-    "that actually landed. Do not guess the result when it is not reliably known which effect belongs to which side. "
+    "animation, the bridge can wait for a given side. If stop_status is ignored, use key_enter. Only "
+    "coin_flip.stage=result or last_coin_flip shows the side that actually landed. Do not guess the result when it is not reliably known which effect belongs to which side. "
 )
 
 
@@ -376,7 +376,8 @@ def serve(game):
             "decision": "Pass reason, risk and expected when changing drinks or rules, choosing a glass or playing a card. "
                         "Verify the change with get_state once the game has accepted the action.",
             "coin_flip": "stop_coin_flip stops at once. When stop_coin_flip_front/back is offered, the bridge waits for that side "
-                         "in the animation before stopping. Then read the actual result.",
+                         "in the animation before stopping. stop_status=ignored means the game did not react: use key_enter, "
+                         "which presses Enter in the game window. Then read the actual result.",
         }
 
     @server.tool(structured_output=True)

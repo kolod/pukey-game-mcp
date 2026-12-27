@@ -732,12 +732,16 @@ local function snapshot()
         data.scene = "coin_flip"
         local key = fullName(coin)
         local stop = coinStop and coinStop.widget == key and coinStop or nil
+        -- The coin still spins well after a press was sent, so the game did not react to the event.
         if stop and stop.status == "sent" and os.time() >= stop.deadline then
-            stop.status = "expired"
+            stop.status = "ignored"
         end
         local canStop = valid(coin.Button_24) and shown(coin.Button_24) and coin.Button_24:GetIsEnabled()
         data.coin_flip = {stage = "spinning", stop_status = stop and stop.status or nil}
-        if canStop and (not stop or stop.status == "expired") then
+        if canStop and stop and stop.status == "ignored" then
+            -- A real key press works where the button event does not.
+            add("key_enter", "Stop the coin (Enter)", function() end)
+        elseif canStop and (not stop or stop.status == "expired") then
             add("stop_coin_flip", "Stop the coin", function()
                 pressCoin(coin)
                 coinStop = {widget = key, status = "sent", deadline = os.time() + 3}
