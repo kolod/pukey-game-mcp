@@ -536,11 +536,12 @@ local function snapshot()
         if roundResult(game) == "loss" then data.match_result = "loss" end
         local gauge = widget("WB_GameOver_Gauge_C")
         if gauge then data.progress = textsIn(gauge, 6) end
-        local accept = buttonIn("WB_LevelUpOk_C") or buttonIn("WB_CommonButton_C")
-        if accept then
-            add("game_over_ok", "OK", press(accept))
+        -- The OK dialog appears after the progress gauge; it is confirmed by its own method, since
+        -- its button ignores a broadcast click. Enter stays available as a fallback.
+        local okDialog = widget("WB_LevelUpOk_C")
+        if okDialog and not okDialog:IsMenuInputLocked() then
+            add("game_over_ok", "OK", function() okDialog:Confirm() end)
         end
-        -- The on-screen OK is a bare widget with no callable button, so Enter is the reliable way.
         add("key_enter", "Confirm and return", function() end)
         return data, handlers
     end
