@@ -1,26 +1,26 @@
 # Pukey Game MCP
 
-《酒鬼女神的酒诡》的 Windows 本地 MCP 桥接。AI 通过结构化状态游玩，无需截图。支持原地交互、相框与灵魂选项、换酒和规则选择、出牌、查验后返回、选杯以及超限弃牌。
+A local Windows MCP bridge for *Drunken Goddess Reflux*. The AI plays from structured game state, with no screenshots needed. It supports in-place interactions, picture frame and soul options, changing drinks and rules, playing cards, returning after an inspection, choosing glasses, and discarding when over the hand limit.
 
-需要自行安装 Steam 版游戏。仓库提供桥接源码，启动脚本从 UE4SS 官方发行页下载并校验所需组件。
+You need to install the Steam version of the game yourself. This repository provides the bridge source code; the launch script downloads the required components from the official UE4SS release page and verifies them.
 
-## 启动
+## Launch
 
-需要已登录的 Steam、已安装的游戏，以及带 `py` 启动器和 Tkinter 的 Python 3.11 或更新版本。
+You need Steam running and signed in, the game installed, and Python 3.11 or newer with the `py` launcher and Tkinter.
 
 ```powershell
 py -3 -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-# 换成 Steam「浏览本地文件」打开的目录
+# Replace with the folder opened by "Browse local files" in Steam
 & .\outputs\start_pukey.ps1 -SteamGame 'D:\SteamLibrary\steamapps\common\PUKEY_GODDESS_SHOT_TRICK' -Visible -Width 1280 -Height 720
 ```
 
-脚本在 `work/` 下创建游戏副本和本地通信目录。副本仍可能使用现有存档和 Steam 云存档，操作游戏时会按游戏规则保存。
+The script creates a copy of the game and a local communication folder under `work/`. The copy may still use your existing saves and Steam Cloud saves, and playing it saves progress according to the game's own rules.
 
-## 连接 MCP 客户端
+## Connect an MCP client
 
-把下面两处路径换成自己的仓库绝对路径。
+Replace both paths below with the absolute path to your own copy of the repository.
 
 ```json
 {
@@ -33,22 +33,22 @@ py -3 -m venv .venv
 }
 ```
 
-先用 `get_strategy` 读取规则，再用 `get_state` 获取当前状态。把返回的 `revision` 和动作 ID 传给 `act`，操作后重新读取。换酒、出牌、选杯和弃牌等决策还需提交简短的 `reason`、`risk` 和 `expected`。游戏提供原生跳过按钮时会自动跳过片头和剧情。
+Read the rules with `get_strategy` first, then get the current state with `get_state`. Pass the returned `revision` and an action ID to `act`, and read the state again after each action. Decisions such as changing drinks, playing cards, choosing a glass and discarding also require a short `reason`, `risk` and `expected`. Intros and story scenes are skipped automatically when the game offers its own skip button.
 
-换酒和换规则都有可能变差。策略会先比较当前选项的可行性，再决定是否值得重抽，免费更改也适用。
-杯号按游戏画面从左到右编号。同一组酒在查验和饮用时沿用相同的杯号。
+Changing the drinks or the rule can make things worse. The strategy first considers whether the current option is playable, then decides whether a redraw is worthwhile. This applies to free changes too.
+Glasses are numbered from left to right as shown on screen. The same set of drinks keeps the same glass numbers during inspection and drinking.
 
-- `rules` 列出所有生效规则和效果，`proposed_rules` 列出当前可见提议中的规则。
-- `coin_flip` 区分旋转和结果。按实际动作立即停止，或在游戏提供对应动作时等待正面或反面再停止。
-- 平局后如果出现「返回吧台」，自动游玩会调用该动作并重新读取场景。
-- 游戏浮层只显示操作说明。轮次继续通过 MCP 返回。
+- `rules` lists all active rules and their effects; `proposed_rules` lists the rules in the currently visible proposal.
+- `coin_flip` distinguishes between spinning and the result. Depending on the actions available, stop the coin immediately, or wait for heads or tails before stopping when the game offers those actions.
+- If "Return to the Bar" appears after a draw, automatic play performs that action and reads the scene again.
+- The in-game overlay only shows action captions. Round and turn information is still returned through MCP.
 
-## 直接用 DeepSeek
+## Use DeepSeek directly
 
 ```powershell
-& .\.venv\Scripts\python.exe -X utf8 .\outputs\pukey_mcp.py play --steps 40 --goal '从当前存档继续酒局'
+& .\.venv\Scripts\python.exe -X utf8 .\outputs\pukey_mcp.py play --steps 40 --goal 'Continue the drinking game from the current save'
 ```
 
-脚本读取环境变量 `DEEPSEEK_API_KEY`，未设置时会在终端隐藏输入。这种模式会向 DeepSeek API 发送结构化游戏状态。使用 MCP 时，由已连接的客户端决定使用哪个模型。
+The script reads the `DEEPSEEK_API_KEY` environment variable. If it is not set, the script asks for the key in the terminal with hidden input. This mode sends structured game state to the DeepSeek API. When you use MCP, the connected client decides which model to use.
 
-用 `py -3 -X utf8 .\outputs\pukey_mcp.py state` 可只读检查桥接状态。游戏后期和不同路线可能出现未适配的界面，`actions` 列出当前识别到的动作。
+Run `py -3 -X utf8 .\outputs\pukey_mcp.py state` for a read-only check of the bridge state. Later parts of the game and different routes may contain screens that are not supported yet; `actions` lists the actions currently recognized.
