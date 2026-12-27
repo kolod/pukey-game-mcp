@@ -105,6 +105,8 @@ RULES = (
     "check the marked cards and confirm. The limit that Cool Off takes away is lost for good, not only for this round: "
     "play it only when you would otherwise probably lose, and discard it first when the hand is over its limit. The "
     "discard screen does not play cards. Do not invent unknown drink values or win rates. "
+    "\nKeys. After the third win on level 3 Femme gives the keys back: in scene=key_pickup take each one with its "
+    "pick_key action. If pick_status is ignored, use key_enter. "
     "\nCoin flip. In scene=coin_flip use the stop actions listed in actions. When the game lets you follow the "
     "animation, the bridge can wait for a given side. If stop_status is ignored, use key_enter. Only "
     "coin_flip.stage=result or last_coin_flip shows the side that actually landed. Do not guess the result when it is not reliably known which effect belongs to which side. "

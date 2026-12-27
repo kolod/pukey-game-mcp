@@ -259,6 +259,8 @@ local drawJourney = false
 local lastDrawKey
 local coinStop
 local lastCoinResult
+-- The last key picked up from the table and until when the game may take to react.
+local keyPick
 
 -- Call the blueprint event bound to the coin button, just like a real press.
 local function pressCoin(widget)
@@ -286,6 +288,26 @@ local function scheduleCoinStop(coin, front)
             state.deadline = os.time() + 3
         end
     end)
+end
+
+-- The running story command that waits until the player picks up the keys Femme gives back, with the
+-- keys still on the table. Both are nil when no such command is waiting.
+local function waitingKeys(selection)
+    if not valid(selection) then return nil end
+    for _, command in ipairs(FindAllOf("BCS_ChobiCommand_WaitPickKeyItems") or {}) do
+        if valid(command) and valid(command.SelectionSubsystem) then
+            local keys = {}
+            selection.RegisteredActors:ForEach(function(key)
+                local actor = key:get()
+                -- Glasses use the same selection, so they are left out.
+                if valid(actor) and not fullName(actor):match("^%S*Glass") then keys[#keys + 1] = actor end
+            end)
+            if #keys > 0 then
+                table.sort(keys, function(a, b) return fullName(a) < fullName(b) end)
+                return command, keys
+            end
+        end
+    end
 end
 
 -- Name and effect descriptions of one of the opponent's rules.
@@ -767,6 +789,33 @@ local function snapshot()
         end)
         return data, handlers
     end
+    -- Keys that Femme gives back after the last win on level 3. The story waits until all are picked up.
+    local selector = find("BCS_ActorSelectionSubsystem")
+    local keyCommand, keys = waitingKeys(selector)
+    if keyCommand then
+        data.scene = "key_pickup"
+        data.keys_left = #keys
+        -- Name and description of the key under the cursor.
+        local info = keyCommand.KeyInfoWidget
+        if valid(info) and shown(info) then data.key_info = textsIn(info, 6) end
+        for i, actor in ipairs(keys) do
+            local name = fullName(actor)
+            local tried = keyPick and keyPick.key == name
+            if tried and os.time() >= keyPick.deadline then
+                -- The game did not react to the click event, so select the key and press a real Enter.
+                data.pick_status = "ignored"
+                add("key_enter", "Pick up key " .. i .. " (Enter)", function() selector:SetSelectedActor(actor) end)
+            elseif not tried then
+                add("pick_key_" .. i, "Pick up key " .. i, function()
+                    keyPick = {key = name, deadline = os.time() + 4}
+                    selector:SetSelectedActor(actor)
+                    keyCommand:HandleActorClicked(actor, {KeyName = FName("LeftMouseButton")})
+                end)
+            end
+        end
+        return data, handlers
+    end
+    keyPick = nil
     -- Leaving a card inspection does not drink the glass.
     local trickReturn = widget("WB_Common_TrickCancelButton_C")
     local canReturnFromCard = trickReturn and not locked and trickReturn:IsSkipAvailable()

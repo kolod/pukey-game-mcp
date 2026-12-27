@@ -43,6 +43,7 @@ Changing the drinks or the rule can make things worse. The strategy first consid
 Glasses are numbered from left to right as shown on screen. The same set of drinks keeps the same glass numbers during inspection and drinking.
 
 - `rules` lists all active rules and their effects; `proposed_rules` lists the rules in the currently visible proposal.
+- `key_pickup` appears when Femme gives the keys back after the third win on level 3. Take each key with its `pick_key_N` action. If the game does not react, `pick_status` becomes `ignored` and `key_enter` is offered instead.
 - `coin_flip` distinguishes between spinning and the result. Depending on the actions available, stop the coin immediately, or wait for heads or tails before stopping when the game offers those actions. If the game does not react to the stop, `stop_status` becomes `ignored` and `key_enter` presses Enter in the game window instead.
 - If "Back to the Bar" appears after a draw, automatic play performs that action and reads the scene again.
 - The in-game overlay only shows action captions. Round and turn information is still returned through MCP.

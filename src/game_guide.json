@@ -2,7 +2,7 @@
  "about": "Story facts collected from public guides on 2026-12-27, not read from the game. Entries with verified=true were also confirmed in play or in the game's data.",
  "story": [
   {"name": "Story levels", "verified": true, "info": "Level 1 to 2 needs the Silver Key, level 2 to 3 the Golden Key. Each comes from a free soul (Silver Soul, Golden Soul) in the bar after 3 wins on that level."},
-  {"name": "Level 3 keys", "verified": false, "info": "Femme swallows both keys when level 3 starts and gives them back after 3 wins there. The stool then offers 'I want to open the door' and 'I want to close Hell'."},
+  {"name": "Level 3 keys", "verified": true, "info": "Femme swallows both keys when level 3 starts and gives them back after 3 wins there. Then talk to Femme in the room (Back to the Bar only starts the next match). Seen in play without the Goddess Fragment: 'I want to keep going', 'I want to open the door', 'Continue Exploring' and 'One Drink, One Chat'. Guides also list 'I want to close Hell', which was not offered then."},
   {"name": "Goddess Fragment", "verified": false, "info": "Play Pukey Kiss on level 3 and win that match, then pick up the fragment. Pukey Kiss comes from drinking Asmoretto (Lustful Soul I); at level 1 it is usable only within 4 of your own limit. Chaos Trick and Resetting Shot may also give the card."},
   {"name": "Level 4", "verified": false, "info": "With both keys and the Goddess Fragment choose 'I want to close Hell', then 'Swallow the pain of reality'. After 3 wins the final glass decides between Close Hell and Keep Toasting."},
   {"name": "Candles", "verified": false, "info": "Candles are lives, unlocked at player levels 3, 6 and 10 (1, 2 and 3 candles). A loss costs one and leads to the restroom. A loss without candles is Game Over: the story restarts at level 1 without keys, while player level and coins are kept. Whether lost candles come back is unknown."},
@@ -13,7 +13,7 @@
  "endings": [
   {"name": "PERDITION", "how": "Lose a match with no candles left."},
   {"name": "LUSSURIA", "how": "Spend a third night in Femme's room: win by Overkill on level 3 or later and enter the room, three times. Guides differ on the details."},
-  {"name": "RIVEDER LE STELLE", "how": "Recover both keys on level 3 and open the door with fewer than three Cursed Souls. You can continue afterwards."},
+  {"name": "RIVEDER LE STELLE", "how": "Recover both keys on level 3, talk to Femme and choose 'I want to open the door' with fewer than three Cursed Souls. Confirmed in play with at most one Cursed Soul: after the credits the game returns to the room with the keys, wins and coins kept."},
   {"name": "I'm In", "how": "Open the same door while holding all three Cursed Souls."},
   {"name": "DARLING DIED", "how": "Lose by Overkill with a candle left, then climb the restroom stairs. The fall is random."},
   {"name": "SELF-POLLUTION", "how": "Lower your own limit to 0 with Cool Off. Described by one guide only."},
