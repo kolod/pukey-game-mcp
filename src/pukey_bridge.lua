@@ -2,6 +2,7 @@
 local mailbox = os.getenv("PUKEY_MCP_DIR")
 if not mailbox or mailbox == "" then return end
 
+-- Minimal JSON encoder: the mod runs without external Lua libraries.
 local function quote(value)
     return '"' .. value:gsub('[%z\1-\31\\"]', function(c)
         if c == '"' or c == '\\' then return '\\' .. c end
@@ -9,6 +10,7 @@ local function quote(value)
     end) .. '"'
 end
 
+-- Keys are sorted so that equal states always produce equal text; current() relies on this.
 local function json(value)
     if type(value) == "string" then return quote(value) end
     if type(value) == "number" or type(value) == "boolean" then return tostring(value) end
@@ -23,10 +25,12 @@ local function json(value)
     return "{" .. table.concat(out, ",") .. "}"
 end
 
+-- Unreal objects can be destroyed at any time, so check them before every use.
 local function valid(object)
     return object and object:IsValid()
 end
 
+-- First live instance of a class, whether or not it is on screen.
 local function find(class)
     local object = FindFirstOf(class)
     if valid(object) then return object end
@@ -47,6 +51,7 @@ local function widget(class)
     return nil
 end
 
+-- Build a function that injects one of the game's own input actions, or nil if unavailable.
 local function inputAction(name)
     local input = find("EnhancedInputLocalPlayerSubsystem")
     local action = StaticFindObject("/Game/Bacchus/Gameplay/Input/" .. name .. "." .. name)
@@ -57,12 +62,14 @@ local function inputAction(name)
     end
 end
 
+-- Convert Unreal text to a Lua string of at most 200 characters.
 local function text(value)
     local valueText = value:ToString()
     local cut = utf8.offset(valueText, 201)
     return cut and valueText:sub(1, cut - 1) or valueText
 end
 
+-- Drunkenness and limit of one drinker.
 local function stats(drinker)    if not valid(drinker) or not valid(drinker.DrinkerStatus) then return nil end
     local status = drinker.DrinkerStatus
     return {
@@ -100,6 +107,7 @@ local function fullName(object)
 end
 
 -- UMG labels are usually HitTestInvisible, so IsVisible() is too strict for text.
+-- ESlateVisibility: 1 is Collapsed and 2 is Hidden; every other value is drawn.
 local function shown(object)
     local ok, visibility = pcall(function() return object:GetVisibility() end)
     if ok and type(visibility) == "number" then return visibility ~= 1 and visibility ~= 2 end
@@ -107,6 +115,7 @@ local function shown(object)
     return okVisible and visible or false
 end
 
+-- Text of one label with whitespace collapsed, at most 40 characters.
 local function labelText(widget)
     local ok, value = pcall(function() return widget:GetText() end)
     if not ok or value == nil then return nil end
@@ -118,6 +127,7 @@ local function labelText(widget)
     return cut and line:sub(1, cut - 1) or line
 end
 
+-- First label found in a widget or its children, searched a few levels deep.
 local function childText(widget, depth)
     local own = labelText(widget)
     if own then return own end
@@ -201,6 +211,7 @@ local function press(button)
     end
 end
 
+-- State kept between snapshots, because the game does not expose it directly.
 local lockedOffer
 local glassLayout
 local interactionUntil = 0
@@ -211,10 +222,13 @@ local lastDrawKey
 local coinStop
 local lastCoinResult
 
+-- Call the blueprint event bound to the coin button, just like a real press.
 local function pressCoin(widget)
     widget["BndEvt__WB_CoinFlip_Button_24_K2Node_ComponentBoundEvent_0_OnButtonPressedEvent__DelegateSignature"](widget)
 end
 
+-- Watch the spinning coin and press stop once the wanted face is showing.
+-- Gives up after four seconds or when the coin leaves the screen.
 local function scheduleCoinStop(coin, front)
     local state = {widget = fullName(coin), status = "waiting", deadline = os.time() + 4}
     coinStop = state
@@ -236,6 +250,7 @@ local function scheduleCoinStop(coin, front)
     end)
 end
 
+-- Name and effect descriptions of one of the opponent's rules.
 local function readRule(asset, library)
     if not valid(asset) then return nil end
     local rule = {name = text(asset.ItemName), effects = {}}
@@ -258,6 +273,7 @@ local function rememberCoinResult(widget, round, turn)
     return lastCoinResult
 end
 
+-- Give each glass a left-to-right number that stays stable for the whole turn.
 local function numberGlasses(glasses, boardKey, round, turn)
     if not glassLayout or glassLayout.board ~= boardKey
         or glassLayout.round ~= round or glassLayout.turn ~= turn then
@@ -291,6 +307,7 @@ local function numberGlasses(glasses, boardKey, round, turn)
     table.sort(glasses, function(a, b) return a.position < b.position end)
 end
 
+-- Describe one hand card, with its level, threshold and effects at the current rank.
 local function cardDetails(item, index, progress, library)
     local identity = fullName(item)
     local card = {
@@ -331,6 +348,7 @@ end
 
 local discardLockedUntil = 0
 
+-- Fill in the discard screen: mark or unmark cards, then confirm.
 local function discardState(data, add, panel, progress, library, locked)
     data.scene = "discard"
     data.cards = {}
@@ -371,9 +389,13 @@ local function discardState(data, add, panel, progress, library, locked)
     end
 end
 
+-- Read the whole visible game state and the actions that are legal right now.
+-- Returns the state and a table of handlers by action id; only these handlers can be executed.
+-- Branches are ordered by priority: the panel that covers the others is checked first.
 local function snapshot()
     local data = {scene = "loading", actions = {}}
     local handlers, actionSlots = {}, {}
+    -- Register an action; adding the same id again replaces the earlier entry.
     local function add(id, label, callback)
         local slot = actionSlots[id] or (#data.actions + 1)
         actionSlots[id] = slot
@@ -389,6 +411,7 @@ local function snapshot()
         return lockSubsystem and lockSubsystem:IsInputLocked() or false
     end)()
     if mainPanel then
+        -- Rules as drawn on the HUD; the subsystem data read later is more precise.
         local okRule, ruleName, secondRule = pcall(function()
             local panel = mainPanel.CurrentFamRule
             return labelText(panel.TextBlock_SkillName),
@@ -419,6 +442,7 @@ local function snapshot()
         if closeButton then add("close_hand", "关闭手牌", press(closeButton)) end
     end
 
+    -- Menus and startup screens.
     local confirm = widget("WB_Setting_Confirm_C")
     local choices = widget("WB_ChoiseSimple_C")
     local title = widget("WB_Title_C")
@@ -571,6 +595,7 @@ local function snapshot()
             data.last_coin_flip = lastCoinResult
         end
     end
+    -- Coin flip: the result screen first, then the spinning coin.
     local coin = widget("WB_CoinFlip_C")
     local coinResult = widget("WB_CoinFlipResult_C")
     if coinResult then
@@ -601,6 +626,7 @@ local function snapshot()
     else
         coinStop = nil
     end
+    -- Story scenes, skipped only through the game's own skip feature.
     local comicSkip = widget("WB_ComicEvent_C") and find("BCS_ChobiComicSkipSubsystem")
     if comicSkip and comicSkip:IsSkipping() then
         data.scene = "comic"
@@ -612,6 +638,7 @@ local function snapshot()
         end)
         return data, handlers
     end
+    -- Leaving a card inspection does not drink the glass.
     local trickReturn = widget("WB_Common_TrickCancelButton_C")
     local canReturnFromCard = trickReturn and not locked and trickReturn:IsSkipAvailable()
     if canReturnFromCard then
@@ -637,6 +664,7 @@ local function snapshot()
         discardState(data, add, preTurn, progress, library, locked)
         return data, handlers
     end
+    -- Two-option panel shared by drink offers, rule offers and exploration offers.
     local handChoice = widget("WB_Choise_C")
     if handChoice then
         local searchPanel = widget("WB_CommonDialogue_ForSearch_C")
@@ -645,6 +673,7 @@ local function snapshot()
             return data, handlers
         end
         data.scene = "hand_choice"
+        -- Coin price shown on one side of the panel, or nil when it cannot be read.
         local function costOf(field)
             local okField, item = pcall(function() return handChoice[field] end)
             if not okField or not valid(item) then return nil end
@@ -739,6 +768,7 @@ local function snapshot()
         return data, handlers
     end
     if preTurn then
+        -- Hand cards before drinking: inspect, play, or go on to choosing a glass.
         data.scene = "before_turn"
         local nextHand = preTurn.WB_ChoiseHandItem_Right
         data.cards = {}
@@ -842,6 +872,7 @@ local function snapshot()
     -- Only offer room interactions while the exploration HUD owns the screen.
     local search = not selecting and widget("WB_SearchMode_C") and find("BCS_SearchModeSubsystem")
     if search then
+        -- Room exploration: list the visible targets and let them be used from anywhere.
         data.scene = "exploration"
         data.searches_left = search.CurrentCanSearchCount
         data.interactions = {}
@@ -900,6 +931,7 @@ local function snapshot()
         return data, handlers
     end
 
+    -- Glasses on the board: pick one to drink or as the target of a card.
     if selecting and valid(board) and selection then
         local current = selection:GetSelectedActor()
         local registered = {}
@@ -975,6 +1007,7 @@ local function snapshot()
     return data, handlers
 end
 
+-- Helpers for the diagnostic dump: class name, object path and label.
 local function shortName(object)
     local ok, class = pcall(function() return object:GetClass() end)
     if ok and valid(class) then
@@ -1110,6 +1143,8 @@ local function diagnose(state)
     return report
 end
 
+-- The revision grows with every visible change, so an action based on an old state is refused.
+-- It starts from the clock to stay ahead of revisions from an earlier game session.
 local previous, revision = nil, os.time() * 1000
 local function current()
     local data, handlers = snapshot()
@@ -1145,6 +1180,7 @@ end
 -- shows the action that ran rather than a plan that may never have been sent.
 local lastAction
 
+-- Execute one request. Only ids offered by the current snapshot are accepted, never code.
 local function handle(verb, version, id, reason)
     local state, handlers = current()
     if verb == "state" then return {ok = true, state = state} end
@@ -1201,6 +1237,7 @@ pollHandle = LoopInGameThreadWithDelay(75, function()
     local active = io.open(mailbox .. "/bridge-active.txt", "r")
     local owner = active and active:read("*l") or nil
     if active then active:close() end
+    -- A newer bridge has taken over, for example after a mod reload.
     if owner ~= stamp then
         CancelDelayedAction(pollHandle)
         return
@@ -1216,10 +1253,13 @@ pollHandle = LoopInGameThreadWithDelay(75, function()
     os.remove(mailbox .. "/request.txt")
     if reason then reason = reason:gsub("^%s+", ""):gsub("%s+$", "") end
     if reason == "" then reason = nil end
+    -- The ticket becomes a file name, so accept only 32 hexadecimal characters.
     if not ticket or not ticket:match("^[a-f0-9]+$") or #ticket ~= 32 then return end
+    -- Drop stale requests, for example ones left over from before a loading screen.
     if not tonumber(expiry) or os.time() > tonumber(expiry) then return end
     local ok, result = pcall(handle, verb, version, id, reason)
     if not ok then result = {ok = false, error = tostring(result)} end
+    -- Write to a temporary file and rename it, so the client never reads a partial reply.
     local path = mailbox .. "/" .. ticket
     local reply = io.open(path .. ".tmp", "w")
     if reply then

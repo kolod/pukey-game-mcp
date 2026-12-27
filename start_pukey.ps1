@@ -1,3 +1,5 @@
+# Prepares a separate copy of the game with UE4SS and the bridge mod, then launches it
+# together with the thought overlay. The Steam installation itself is not modified.
 param(
     [Parameter(Mandatory = $true)][string]$SteamGame,
     [string]$Workspace = (Join-Path $PSScriptRoot 'work'),
@@ -13,10 +15,12 @@ $workspace = [IO.Path]::GetFullPath($Workspace)
 $copy = Join-Path $workspace 'pukey-mcp-game'
 $mailbox = Join-Path $workspace 'pukey-mailbox'
 $zip = Join-Path $workspace 'UE4SS_v4.0.0.zip'
+# The archive is pinned to one official release and checked against this digest.
 $releaseUrl = 'https://github.com/UE4SS-RE/RE-UE4SS/releases/download/v4.0.0/UE4SS_v4.0.0.zip'
 $sha256 = '251AD0D1381A241750E036F5918CBF2B5D7EC58EBC608CB2DD09D459D0C81E45'
 $gameExe = "$game.exe"
 
+# Check every requirement before downloading or copying anything.
 if (!(Get-Command -Name 'uv' -CommandType Application -ErrorAction SilentlyContinue)) {
     throw 'Install uv first: https://docs.astral.sh/uv/'
 }
@@ -42,6 +46,7 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $sha256) {
     throw "Unexpected UE4SS archive digest: $zip"
 }
 
+# Refresh the copy. Robocopy exit codes below 8 mean success.
 robocopy $steamSource $copy /E /MT:8 /NFL /NDL /NJH /NJS /NP
 if ($LASTEXITCODE -ge 8) {
     throw "Failed to copy the Steam installation. Robocopy exit code $LASTEXITCODE."
@@ -61,12 +66,15 @@ if (!$installed) {
     Copy-Item -LiteralPath (Join-Path $loader 'ue4ss') -Destination $bin -Recurse -Force
 }
 
+# Install the bridge as the only enabled UE4SS mod.
 $mods = Join-Path $bin 'ue4ss/Mods'
 $scripts = Join-Path $mods 'PukeyMcp/Scripts'
 New-Item -ItemType Directory -Path $scripts -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'src/pukey_bridge.lua') -Destination (Join-Path $scripts 'main.lua') -Force
 Set-Content -LiteralPath (Join-Path $mods 'mods.txt') -Value @('PukeyMcp : 1') -Encoding ascii
 
+# The bridge finds the mailbox through PUKEY_MCP_DIR. SteamAppId lets the copy start
+# outside the Steam library.
 $privateUserDir = Join-Path $copy 'McpUser'
 $env:PUKEY_MCP_DIR = $mailbox.Replace('\', '/')
 $env:SteamAppId = '4150720'

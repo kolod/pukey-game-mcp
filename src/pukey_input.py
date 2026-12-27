@@ -18,6 +18,7 @@ WINDOW_CLASS = "UnrealWindow"  # Excludes the UE4SS console, which shares the pr
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
+# Win32 constants and virtual-key codes.
 KEYEVENTF_KEYUP = 0x0002
 SW_RESTORE = 9
 
@@ -33,6 +34,7 @@ VK = {
     "f": 0x46,
 }
 
+# Declare signatures explicitly: ctypes assumes int, which can truncate 64-bit handles.
 user32.FindWindowW.restype = wintypes.HWND
 user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
@@ -49,6 +51,8 @@ kernel32.K32EnumProcesses.argtypes = [ctypes.POINTER(wintypes.DWORD), wintypes.D
 
 
 class RECT(ctypes.Structure):
+    """Win32 RECT in screen coordinates."""
+
     _fields_ = [("left", wintypes.LONG), ("top", wintypes.LONG),
                 ("right", wintypes.LONG), ("bottom", wintypes.LONG)]
 
@@ -58,6 +62,8 @@ user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(RECT)]
 
 
 def process_name(pid):
+    """Lower-case executable name of a process, or an empty string if it cannot be read."""
+    # 0x1000 is PROCESS_QUERY_LIMITED_INFORMATION, enough to read the image path.
     handle = kernel32.OpenProcess(0x1000, False, pid)
     if not handle:
         return ""
@@ -72,12 +78,14 @@ def process_name(pid):
 
 
 def is_game_process(pid):
+    """Match both the launcher and the Win64-Shipping executable by their common prefix."""
     return process_name(pid).startswith(PROCESS_NAME.lower())
 
 
 def game_running():
     """Whether any game process exists, even when its window is hidden."""
     pids = (wintypes.DWORD * 16384)()
+    # K32EnumProcesses reports the filled size in bytes, not the number of ids.
     used = wintypes.DWORD()
     if not kernel32.K32EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(used)):
         return True  # Unknown is not proof that the game has closed.
@@ -89,6 +97,7 @@ def find_game_window():
 
     The title is no guide: it changes with the game language, and a browser tab can carry it too.
     """
+    # EnumWindows stops when the callback returns False, so skipped windows still return True.
     best = (None, None)
     area = 0
 
@@ -118,12 +127,14 @@ def find_game_window():
 
 
 def focus(hwnd):
+    """Restore the window and bring it to the front; Windows may refuse the focus change."""
     user32.ShowWindow(hwnd, SW_RESTORE)
     user32.BringWindowToTop(hwnd)
     return bool(user32.SetForegroundWindow(hwnd))
 
 
 def tap(name, pause=0.12):
+    """Press and release one key from VK in whichever window has the focus."""
     vk = VK.get(name.lower())
     if vk is None:
         raise ValueError(f"未知按键：{name}")

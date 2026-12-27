@@ -34,6 +34,7 @@ HUD_STALE = 25  # seconds without a bridge update before the counters read as un
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 
+# Declare signatures explicitly: ctypes assumes int, which can truncate 64-bit handles.
 user32.EnumWindows.argtypes = [ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM),
                                wintypes.LPARAM]
 user32.IsWindowVisible.argtypes = [wintypes.HWND]
@@ -43,6 +44,7 @@ user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
 user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
 
+# Extended window styles used to let mouse clicks pass through the overlay.
 GWL_EXSTYLE = -20
 WS_EX_LAYERED = 0x00080000
 WS_EX_TRANSPARENT = 0x00000020
@@ -70,6 +72,7 @@ def wrap_text(text, font, limit):
 
 
 def find_game_window():
+    """Return the handle and rectangle of the main game window, or (None, None)."""
     found = []
 
     def callback(hwnd, _):
@@ -84,6 +87,7 @@ def find_game_window():
         rect = wintypes.RECT()
         if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
             return True
+        # Skip splash screens and helper windows that are too small to be the game.
         if rect.right - rect.left < 320 or rect.bottom - rect.top < 240:
             return True
         found.append((hwnd, rect))
@@ -98,6 +102,8 @@ def find_game_window():
 
 
 class Overlay:
+    """Borderless Tk window that follows the game and shows the latest thought."""
+
     def __init__(self, text_path, hud_path, width, top_offset, margin, max_chars, alpha,
                  window_finder=find_game_window):
         self.text_path = text_path
@@ -113,11 +119,13 @@ class Overlay:
         self.geometry = None
         self.shown = False
         self.hwnd = None
+        # Used by game_gone() to decide when to exit.
         self.game_seen = False
         self.last_alive = self.last_check = time.monotonic()
 
         self.root = tk.Tk()
         self.root.title("pukey-think")
+        # A borderless, topmost, slightly transparent window.
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         self.root.attributes("-alpha", alpha)
@@ -134,6 +142,7 @@ class Overlay:
         self.root.withdraw()
 
     def make_click_through(self):
+        """Let mouse input reach the game underneath."""
         hwnd = user32.GetAncestor(self.root.winfo_id(), GA_ROOT)
         style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
         user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED | WS_EX_TRANSPARENT)
@@ -147,6 +156,7 @@ class Overlay:
             planned_at = self.text_path.stat().st_mtime
         except OSError:
             plan, planned_at = "", 0.0
+        # Whichever is newer wins: the client's text or the action the bridge really ran.
         if plan and (not isinstance(ran_at, (int, float)) or planned_at >= ran_at):
             text = plan
         elif last.get("label"):
@@ -166,6 +176,7 @@ class Overlay:
         try:
             data = json.loads(self.hud_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
+            # The bridge may be replacing the file right now, so reuse the last good copy for a while.
             return self.last_hud if self._fresh(self.last_hud) else None
         if not isinstance(data, dict):
             return None
@@ -177,10 +188,12 @@ class Overlay:
 
     @staticmethod
     def _fresh(data):
+        """Whether a HUD snapshot is recent enough to trust."""
         return isinstance(data, dict) and isinstance(data.get("updated"), (int, float)) \
             and time.time() - data["updated"] <= HUD_STALE
 
     def refresh_text(self, text):
+        """Update the label only when the text has changed."""
         if text == self.current_text:
             return
         self.current_text = text
@@ -191,6 +204,7 @@ class Overlay:
             self.label.pack_forget()
 
     def place(self):
+        """Pin the overlay to the game window; return whether it is visible."""
         hwnd, rect = self.window_finder()
         self.hwnd = hwnd
         if not hwnd or not self.current_text:
@@ -203,6 +217,7 @@ class Overlay:
         x = rect.right - self.width - self.margin
         y = rect.top + self.top_offset
         geometry = f"{self.width}x{height}+{x}+{y}"
+        # Avoid needless window moves, which can flicker.
         if geometry != self.geometry:
             self.geometry = geometry
             self.root.geometry(geometry)
@@ -227,15 +242,18 @@ class Overlay:
         return now - self.last_alive >= (EXIT_GRACE if self.game_seen else START_GRACE)
 
     def update(self):
+        """Run one polling step and schedule the next one."""
         if self.game_gone():
             self.root.destroy()
             return
         hud = self.read_hud()
         self.refresh_text(self.read_text(hud))
         visible = self.place()
+        # Poll faster while visible so the overlay follows the game window smoothly.
         self.root.after(260 if visible else 600, self.update)
 
     def run(self):
+        """Start polling and enter the Tk main loop."""
         self.update()
         self.root.mainloop()
 

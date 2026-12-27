@@ -15,10 +15,14 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 
+# Runtime files live in work/ at the repository root, next to src/.
 DEFAULT_MAILBOX = Path(__file__).resolve().parent.parent / "work" / "pukey-mailbox"
 THINKING_FILE = Path(__file__).resolve().parent.parent / "work" / "thinking.txt"
+# Native skip actions that get_state applies without asking the model.
 AUTO_SKIP_IDS = ("skip_intro", "skip_comic")
 DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
+# Strategy prompt for the model, kept in Chinese like the game texts it refers to.
+# It covers interactions, winning, changing drinks, rules, cards, discarding and coin flips.
 RULES = (
     "\n场景交互。探索时从 interactions 选目标并执行其 action_id，原地触发交互，无需移动或对准。"
     "「查看」可能触发对白、探索奖励或饮酒选项，按游戏接下来的可选动作决定。"
@@ -72,11 +76,14 @@ def write_thought(text):
 
 
 class Game:
+    """Client side of the file mailbox shared with the Lua bridge inside the game."""
+
     def __init__(self, mailbox):
         self.mailbox = mailbox.resolve()
 
     @contextmanager
     def exclusive(self):
+        """Hold a file lock so that only one client talks to the game at a time."""
         import msvcrt
 
         if not self.mailbox.is_dir():
@@ -93,6 +100,7 @@ class Game:
                 msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
 
     def request(self, verb, revision=0, action_id="", reason=""):
+        """Send one request to the bridge and wait up to 3.5 seconds for its reply."""
         if type(revision) is not int or revision < 0:
             raise ValueError("revision 必须是 get_state 返回的非负整数。")
         if action_id and not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", action_id):
@@ -107,8 +115,11 @@ class Game:
             request = self.mailbox / "request.txt"
             response = self.mailbox / f"{ticket}.json"
             try:
+                # One field per line: ticket, expiry, verb, revision, action id, then the reason.
                 header = f"{ticket}\n{int(time()) + 3}\n{verb}\n{revision}\n{action_id}\n"
                 temp.write_bytes(header.encode("ascii") + reason.encode("utf-8") + b"\n")
+                # Renaming publishes the request in one step, so the bridge never reads a partial file.
+                # On Windows it also fails if another request is still waiting.
                 temp.rename(request)
                 deadline = monotonic() + 3.5
                 while monotonic() < deadline:
@@ -135,6 +146,7 @@ class Game:
                     pass
 
     def state(self, auto_skip=False):
+        """Return the current state, optionally skipping cutscenes and returning to the bar."""
         result = self.request("state")
         if not result["ok"]:
             raise RuntimeError(result["error"])
@@ -147,6 +159,7 @@ class Game:
                     write_thought("我先跳过这段剧情，直接继续游戏。")
                     sleep(0.25)
                     return {**self.state(), "auto_skipped": skip["label"]}
+            # After a draw the only useful step is returning to the bar, so do it automatically.
             recovery = state.get("draw_recovery_action")
             if recovery and any(action["id"] == recovery for action in state["actions"]):
                 returned = self.act(recovery, state["revision"], "平局结束了，回吧台继续")
@@ -156,12 +169,14 @@ class Game:
         return state
 
     def act(self, action_id, revision, reason=""):
+        """Execute one action and, where possible, confirm that the game accepted it."""
         # Menus that ignore injected input are driven with real keys from outside the process.
         if action_id.startswith("key_"):
             state = self.state()
             if revision != state["revision"] or not any(a["id"] == action_id for a in state["actions"]):
                 return {"ok": False, "error": "按键对应的场景已改变。", "state": state}
             sent = self.press_input(action_id, expected_revision=revision)
+            # Only Enter is verified: wait until its action or the scene goes away.
             if not sent["ok"] or action_id != "key_enter":
                 return sent
             deadline = monotonic() + 3
@@ -195,6 +210,7 @@ class Game:
                 "error": "已原地发送交互，但游戏未确认该目标。请读取当前状态。", "state": state}
 
     def press_input(self, action_id, expected_revision):
+        """Send a real key press after checking that the game has the focus and is unchanged."""
         # The module lives next to this script; the MCP server may be started from anywhere.
         here = str(Path(__file__).resolve().parent)
         if here not in sys.path:
@@ -206,14 +222,17 @@ class Game:
             return {"ok": False, "error": "找不到游戏窗口。"}
         pukey_input.focus(hwnd)
         state = self.state()
+        # Switching windows takes time, so make sure the screen is still the expected one.
         if state["revision"] != expected_revision or not any(a["id"] == action_id for a in state["actions"]):
             return {"ok": False, "error": "窗口切换时界面已改变。", "state": state}
         if pukey_input.user32.GetForegroundWindow() != hwnd:
             return {"ok": False, "error": "无法确认游戏窗口处于前台。"}
+        # The key name follows the "key_" prefix.
         pukey_input.tap(action_id[4:])
         return {"ok": True, "accepted": action_id, "input_sent": True}
 
     def diagnose(self):
+        """Return the bridge's dump of on-screen widgets."""
         result = self.request("diag")
         if result["ok"]:
             return result["diag"]
@@ -221,6 +240,7 @@ class Game:
 
 
 def serve(game):
+    """Expose the game as an MCP server over stdio."""
     from mcp.server.fastmcp import FastMCP
 
     server = FastMCP("pukey-game")
@@ -289,6 +309,7 @@ def serve(game):
 
 
 def ask_deepseek(key, goal, state, recent, thinking=False):
+    """Ask DeepSeek for the next action; return its id and the decision summary."""
     payload = {
         "model": "deepseek-flash",
         "thinking": {"type": "enabled" if thinking else "disabled"},
@@ -324,6 +345,7 @@ def ask_deepseek(key, goal, state, recent, thinking=False):
             message = json.load(response)["choices"][0]["message"]["content"]
     except HTTPError as exc:
         raise RuntimeError(f"DeepSeek API 返回 HTTP {exc.code}。") from exc
+    # The reply is untrusted: check the type here, and play() checks the id against actions.
     choice = json.loads(message or "{}")
     action = choice.get("action_id")
     if not isinstance(action, str):
@@ -335,6 +357,7 @@ def ask_deepseek(key, goal, state, recent, thinking=False):
 
 
 def needs_decision_summary(action_id):
+    """Whether an action is strategic and must come with reason, risk and expected."""
     return action_id in ("hand_left", "hand_right", "confirm_glass", "draw", "confirm_discard",
                          "return_from_card") or action_id.startswith(
         ("select_glass_", "focus_glass_", "use_card_", "toggle_discard_", "stop_coin_flip")
@@ -342,6 +365,7 @@ def needs_decision_summary(action_id):
 
 
 def decision_text(label, summary, planned=False):
+    """Build the overlay sentence for a planned or executed action."""
     reason = (summary.get("reason") or "").strip()
     reason = re.sub(r"^(?:因为|理由|依据)[：:，,\s]*", "", reason)
     choice = f"我{'打算选' if planned else '选'}「{label}」。"
@@ -351,6 +375,7 @@ def decision_text(label, summary, planned=False):
 
 
 def show_dispatch(label, summary, result):
+    """Show in the overlay whether the action was accepted."""
     if result.get("confirmed") is False:
         message = "我按了确认键，界面还没变化。"
     elif result.get("ok"):
@@ -361,6 +386,7 @@ def show_dispatch(label, summary, result):
 
 
 def play(game, goal, steps, thinking=False):
+    """Let DeepSeek play for at most the given number of requests."""
     key = (os.environ.get("DEEPSEEK_API_KEY") or getpass.getpass("DeepSeek API Key：")).strip()
     if not key:
         raise ValueError("需要 DeepSeek API Key。")
@@ -371,6 +397,7 @@ def play(game, goal, steps, thinking=False):
     pending = None
     while calls < steps:
         state = game.state(auto_skip=True)
+        # Record what really changed after the previous action, so the model sees the outcome.
         if pending and game_observation(state) != pending["before"]:
             after = game_observation(state)
             print(json.dumps({"step": pending["step"], "observed": after}, ensure_ascii=False), flush=True)
@@ -379,7 +406,9 @@ def play(game, goal, steps, thinking=False):
         if state["scene"] == "game_over":
             print(json.dumps(state, ensure_ascii=False))
             return
+        # The revision changes even when nothing visible does, so leave it out of the comparison.
         compact = {key: value for key, value in state.items() if key != "revision"}
+        # Nothing to decide yet: wait for a new state, but give up after 60 idle seconds.
         if not state["actions"] or previous == compact:
             if monotonic() >= idle:
                 print("60 秒没有可执行的新状态。")
@@ -393,6 +422,7 @@ def play(game, goal, steps, thinking=False):
         if choice == "done":
             print("DeepSeek 结束了本次操作。")
             return
+        # Never execute an action the game does not currently offer.
         options = {action["id"]: action["label"] for action in state["actions"]}
         if choice not in options:
             print(f"第 {calls} 步未执行：模型返回了未知动作 {choice!r}。", flush=True)
@@ -425,6 +455,7 @@ def play(game, goal, steps, thinking=False):
 
 
 def decision_context(state):
+    """Extract the numbers that matter most for the current decision."""
     context = {}
     for side in ("player", "opponent"):
         stats = state.get(side)
@@ -451,6 +482,7 @@ def decision_context(state):
 
 
 def game_observation(state):
+    """Reduce a state to the fields used to compare before and after an action."""
     observed = {key: state[key] for key in (
         "scene", "round", "turn", "selected_glass", "round_result", "match_result", "preview_card", "coins", "glass_purpose",
         "rules", "proposed_rules", "proposed_rule", "proposed_drinks", "hand_left_cost",
@@ -470,6 +502,7 @@ def game_observation(state):
 
 
 def main():
+    """Parse the command line and run the selected command."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mailbox", type=Path, default=DEFAULT_MAILBOX)
     commands = parser.add_subparsers(dest="command", required=True)
