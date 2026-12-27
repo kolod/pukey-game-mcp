@@ -2,8 +2,9 @@
 local mailbox = os.getenv("PUKEY_MCP_DIR")
 if not mailbox or mailbox == "" then return end
 
--- The launcher copies game_texts.lua next to this file.
+-- The launcher copies these modules next to this file.
 local gameTexts = require("game_texts")
+local readCatalog = require("game_catalog")
 
 -- Minimal JSON encoder: the mod runs without external Lua libraries.
 local function quote(value)
@@ -1223,6 +1224,11 @@ local lastAction
 
 -- Execute one request. Only ids offered by the current snapshot are accepted, never code.
 local function handle(verb, version, id, reason)
+    -- Reference data does not depend on the screen, so it needs no snapshot.
+    if verb == "catalog" then
+        local catalog, problem = readCatalog()
+        return {ok = catalog ~= nil, catalog = catalog, error = problem}
+    end
     local state, handlers = current()
     if verb == "state" then return {ok = true, state = state} end
     if verb == "diag" then return {ok = true, diag = diagnose(state)} end

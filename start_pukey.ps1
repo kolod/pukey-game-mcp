@@ -72,6 +72,7 @@ $scripts = Join-Path $mods 'PukeyMcp/Scripts'
 New-Item -ItemType Directory -Path $scripts -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'src/pukey_bridge.lua') -Destination (Join-Path $scripts 'main.lua') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'src/game_texts.lua') -Destination $scripts -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'src/game_catalog.lua') -Destination $scripts -Force
 Set-Content -LiteralPath (Join-Path $mods 'mods.txt') -Value @('PukeyMcp : 1') -Encoding ascii
 
 # The bridge finds the mailbox through PUKEY_MCP_DIR. SteamAppId lets the copy start

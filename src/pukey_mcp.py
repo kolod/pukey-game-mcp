@@ -18,6 +18,16 @@ from uuid import uuid4
 # Runtime files live in work/ at the repository root, next to src/.
 DEFAULT_MAILBOX = Path(__file__).resolve().parent.parent / "work" / "pukey-mailbox"
 THINKING_FILE = Path(__file__).resolve().parent.parent / "work" / "thinking.txt"
+# Reference data read from the game, kept so that it is also available while the game is closed.
+CATALOG_FILE = Path(__file__).resolve().parent.parent / "work" / "game-data.json"
+# Rules known from play. The game's data assets do not state them, so they are kept here.
+MECHANICS = {
+    "bust": "A drinker loses when their intoxication is greater than or equal to their limit.",
+    "min_alcohol": "Intoxication cannot go below 0, so any reduction past 0 is wasted.",
+    "max_coins": "Coins are capped at general.max_coins (999), so anything earned above that is lost.",
+    "hand_limit": "When the hand is already at its limit, receiving new cards means either discarding "
+                  "cards from the hand or declining the new ones.",
+}
 # Native skip actions that get_state applies without asking the model.
 AUTO_SKIP_IDS = ("skip_intro", "skip_comic")
 # Longest reason, risk or expected text, so that the caption fits in the overlay.
@@ -59,7 +69,7 @@ RULES = (
     "查验揭开所选杯。card_return_ready 为真时选 return_from_card 结束查验，再重读状态选杯饮用。"
     "降醉牌可能同时降低自己的上限，双杯双饮让自己喝两杯，"
     "迷惑类牌可以让梵多喝，破杯类牌可以让自己跳过当回合饮酒。牌的实际效果和数量以当前牌面为准。"
-    "降醉同时降上限时比较净余量。"
+    "降醉同时降上限时比较净余量。醉意最低为 0，超出的降醉量会浪费。"
     "先用信息或准备类牌，再用会立即进入选杯的牌。同回合可连续用多张合法牌，每次重新读状态。"
     "\n手牌超过上限时，scene=discard。cards 按手牌位置列出等级、门槛、当前等级效果和 selected。"
     "先比较重复牌、下一轮用得上的牌和长期价值，再标记要弃的牌。已标记的牌可撤销，"
@@ -82,6 +92,7 @@ class Game:
 
     def __init__(self, mailbox):
         self.mailbox = mailbox.resolve()
+        self._catalog = None
 
     @contextmanager
     def exclusive(self):
@@ -240,6 +251,44 @@ class Game:
             return result["diag"]
         raise RuntimeError(result["error"])
 
+    def catalog(self):
+        """Return the game's reference data: read live once per process, else from the saved copy."""
+        if self._catalog is None:
+            try:
+                result = self.request("catalog")
+                if not result["ok"]:
+                    raise RuntimeError(result["error"])
+            except RuntimeError:
+                # Not remembered, so that the next call tries the running game again.
+                if CATALOG_FILE.is_file():
+                    return {"source": "saved", **json.loads(CATALOG_FILE.read_text(encoding="utf-8"))}
+                raise
+            self._catalog = {**result["catalog"], "mechanics": MECHANICS}
+            temp = CATALOG_FILE.with_suffix(".tmp")
+            temp.write_text(json.dumps(self._catalog, ensure_ascii=False, indent=1), encoding="utf-8")
+            temp.replace(CATALOG_FILE)
+        return {"source": "live", **self._catalog}
+
+
+def select_catalog(catalog, section="", name=""):
+    """Pick one section, entries by name across all sections, or an overview of what there is."""
+    sections = {key: value for key, value in catalog.items() if key != "source"}
+    if section and section not in sections:
+        raise ValueError(f"Unknown section {section!r}. Available: {', '.join(sections)}.")
+    if section:
+        sections = {section: sections[section]}
+    if name:
+        wanted = name.casefold()
+        found = {key: [entry for entry in value if wanted in entry.get("name", "").casefold()]
+                 for key, value in sections.items() if isinstance(value, list)}
+        return {"source": catalog["source"], **{key: value for key, value in found.items() if value}}
+    if section:
+        return {"source": catalog["source"], **sections}
+    return {"source": catalog["source"], "sections": {
+        key: [entry.get("name", entry.get("level")) for entry in value] if isinstance(value, list) else list(value)
+        for key, value in sections.items()
+    }}
+
 
 def serve(game):
     """Expose the game as an MCP server over stdio."""
@@ -258,7 +307,8 @@ def serve(game):
         """Read the rules and action semantics before making gameplay decisions."""
         return {
             "mechanics": RULES.strip(),
-            "workflow": "先读 get_state，再用同一快照的 revision 和 actions 中的唯一 id 调用 act。",
+            "workflow": "先读 get_state，再用同一快照的 revision 和 actions 中的唯一 id 调用 act。"
+                        "酒、牌、规则、灵魂、关卡和抽取权重用 get_game_data 查询，不必在对局中试探。",
             "skip": "读状态时自动跳过游戏明确允许跳过的片头和剧情，酒局及菜单选项仍由模型决定。",
             "room": {
                 "interactions": "当前房间可见的交互目标，含游戏提示、是否用过及可用的 action_id。",
@@ -283,6 +333,16 @@ def serve(game):
             "decision": "换酒、换规则、选杯和出牌时传 reason、risk、expected。游戏接收动作后用 get_state 核实变化。",
             "coin_flip": "stop_coin_flip 立即按停。若提供 stop_coin_flip_front/back，桥接会等待对应的动画面后按停，再读取实际结果。",
         }
+
+    @server.tool(structured_output=True)
+    def get_game_data(section: str = "", name: str = "") -> dict[str, Any]:
+        """Look up the game's own reference data instead of probing for it in play.
+
+        Sections: drinks, cards, rules, souls, levels, player_levels, general (drink set odds, limits),
+        opponent_choice (raw tuning values), mechanics (rules known from play). Without arguments it lists what each section holds.
+        name filters entries by part of their name, in the language the game runs in.
+        """
+        return select_catalog(game.catalog(), section, name)
 
     @server.tool(structured_output=True)
     def act(action_id: str, revision: int, reason: str = "", risk: str = "", expected: str = "") -> dict[str, Any]:
@@ -512,6 +572,9 @@ def main():
     commands.add_parser("mcp", help="启动 stdio MCP 服务")
     commands.add_parser("state", help="检查真实游戏状态")
     commands.add_parser("diag", help="导出当前屏幕上的界面控件")
+    data = commands.add_parser("data", help="查询游戏资料")
+    data.add_argument("section", nargs="?", default="")
+    data.add_argument("--name", default="")
     say = commands.add_parser("say", help="把一句话显示到游戏右上角浮层")
     say.add_argument("text")
     action = commands.add_parser("act", help="执行当前快照中的动作")
@@ -530,6 +593,8 @@ def main():
         print(json.dumps(game.state(), ensure_ascii=False, indent=2))
     elif args.command == "diag":
         print(json.dumps(game.diagnose(), ensure_ascii=False, indent=2))
+    elif args.command == "data":
+        print(json.dumps(select_catalog(game.catalog(), args.section, args.name), ensure_ascii=False, indent=2))
     elif args.command == "say":
         print(json.dumps(write_thought(args.text), ensure_ascii=False))
     elif args.command == "act":
