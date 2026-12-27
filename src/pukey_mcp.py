@@ -62,6 +62,11 @@ TACTICS = {
     "bell_timing": "Keep Bell of Confusion for turns when both glasses left for Femme are strong.",
     "heaven_or_hell": "Flip the coin before choosing a glass, and choose the side: stop_coin_flip_back to leave Femme a "
                       "9, stop_coin_flip_front to drink Water yourself. Best when a weak glass is already known.",
+    "coin_finish": "When any glass would finish Femme and the weak glass is known, flip it to tails with Heaven or Hell "
+                   "and drink the 9 yourself for more experience, if 9 keeps you below your limit. Check the side that "
+                   "landed first.",
+    "triple": "Triple or Double is worth accepting while even the strongest multiplied glass keeps you below your limit. "
+              "With a Check it moves Femme by 15 in one turn.",
     "armageddon": "Armageddon suits a hand with Checks and a Bell: find the Water and leave 9 or 18 for Femme. It is "
                   "dangerous near your own limit without a Check.",
 }
