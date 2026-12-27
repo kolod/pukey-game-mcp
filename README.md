@@ -12,7 +12,7 @@ You need Steam running and signed in, the game installed, and [uv](https://docs.
 uv sync --locked
 
 # Replace with the folder opened by "Browse local files" in Steam
-& .\outputs\start_pukey.ps1 -SteamGame 'D:\SteamLibrary\steamapps\common\PUKEY_GODDESS_SHOT_TRICK' -Visible -Width 1280 -Height 720
+& .\start_pukey.ps1 -SteamGame 'D:\SteamLibrary\steamapps\common\PUKEY_GODDESS_SHOT_TRICK' -Visible -Width 1280 -Height 720
 ```
 
 The script creates a copy of the game and a local communication folder under `work/`. The copy may still use your existing saves and Steam Cloud saves, and playing it saves progress according to the game's own rules.
@@ -28,7 +28,7 @@ Replace both paths below with the absolute path to your own copy of the reposito
       "command": "uv",
       "args": [
         "run", "--locked", "--project", "C:/path/to/pukey-game-mcp",
-        "python", "-X", "utf8", "C:/path/to/pukey-game-mcp/outputs/pukey_mcp.py", "mcp"
+        "python", "-X", "utf8", "C:/path/to/pukey-game-mcp/src/pukey_mcp.py", "mcp"
       ]
     }
   }
@@ -48,9 +48,9 @@ Glasses are numbered from left to right as shown on screen. The same set of drin
 ## Use DeepSeek directly
 
 ```powershell
-uv run --locked python -X utf8 .\outputs\pukey_mcp.py play --steps 40 --goal 'Continue the drinking game from the current save'
+uv run --locked python -X utf8 .\src\pukey_mcp.py play --steps 40 --goal 'Continue the drinking game from the current save'
 ```
 
 The script reads the `DEEPSEEK_API_KEY` environment variable. If it is not set, the script asks for the key in the terminal with hidden input. This mode sends structured game state to the DeepSeek API. When you use MCP, the connected client decides which model to use.
 
-Run `uv run --locked python -X utf8 .\outputs\pukey_mcp.py state` for a read-only check of the bridge state. Later parts of the game and different routes may contain screens that are not supported yet; `actions` lists the actions currently recognized.
+Run `uv run --locked python -X utf8 .\src\pukey_mcp.py state` for a read-only check of the bridge state. Later parts of the game and different routes may contain screens that are not supported yet; `actions` lists the actions currently recognized.

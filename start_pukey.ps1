@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)][string]$SteamGame,
-    [string]$Workspace = (Join-Path (Split-Path -Parent $PSScriptRoot) 'work'),
+    [string]$Workspace = (Join-Path $PSScriptRoot 'work'),
     [ValidateRange(320, 16384)][int]$Width = 960,
     [ValidateRange(240, 16384)][int]$Height = 540,
     [switch]$Visible
@@ -64,7 +64,7 @@ if (!$installed) {
 $mods = Join-Path $bin 'ue4ss/Mods'
 $scripts = Join-Path $mods 'PukeyMcp/Scripts'
 New-Item -ItemType Directory -Path $scripts -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'pukey_bridge.lua') -Destination (Join-Path $scripts 'main.lua') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'src/pukey_bridge.lua') -Destination (Join-Path $scripts 'main.lua') -Force
 Set-Content -LiteralPath (Join-Path $mods 'mods.txt') -Value @('PukeyMcp : 1') -Encoding ascii
 
 $privateUserDir = Join-Path $copy 'McpUser'
@@ -82,8 +82,8 @@ Write-Output "Game resolution ${Width}x${Height}"
 $overlay = @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" |
     Where-Object { $_.CommandLine -like '*pukey_overlay.py*' })
 if ($overlay.Count -eq 0) {
-    Start-Process -FilePath 'uv' -WorkingDirectory (Split-Path $PSScriptRoot -Parent) `
-        -ArgumentList @('run', '--locked', 'python', '-X', 'utf8', "`"$(Join-Path $PSScriptRoot 'pukey_overlay.py')`"") -WindowStyle Hidden |
+    Start-Process -FilePath 'uv' -WorkingDirectory $PSScriptRoot `
+        -ArgumentList @('run', '--locked', 'python', '-X', 'utf8', "`"$(Join-Path $PSScriptRoot 'src/pukey_overlay.py')`"") -WindowStyle Hidden |
         Out-Null
     Write-Output 'Thought overlay started'
 } else {
