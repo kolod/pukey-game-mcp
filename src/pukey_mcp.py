@@ -20,6 +20,8 @@ DEFAULT_MAILBOX = Path(__file__).resolve().parent.parent / "work" / "pukey-mailb
 THINKING_FILE = Path(__file__).resolve().parent.parent / "work" / "thinking.txt"
 # Reference data read from the game, kept so that it is also available while the game is closed.
 CATALOG_FILE = Path(__file__).resolve().parent.parent / "work" / "game-data.json"
+# Story progress and endings, collected from public guides rather than read from the game.
+GUIDE_FILE = Path(__file__).resolve().parent / "game_guide.json"
 # Rules known from play. The game's data assets do not state them, so they are kept here.
 MECHANICS = {
     "bust": "A drinker loses when their intoxication is greater than or equal to their limit.",
@@ -276,7 +278,8 @@ class Game:
             if CATALOG_FILE.is_file():
                 return {"source": "saved", **json.loads(CATALOG_FILE.read_text(encoding="utf-8"))}
             raise
-        catalog = {**result["catalog"], "mechanics": MECHANICS}
+        catalog = {**result["catalog"], "mechanics": MECHANICS,
+                   "guide": json.loads(GUIDE_FILE.read_text(encoding="utf-8"))}
         temp = CATALOG_FILE.with_suffix(".tmp")
         temp.write_text(json.dumps(catalog, ensure_ascii=False, indent=1), encoding="utf-8")
         temp.replace(CATALOG_FILE)
@@ -353,6 +356,7 @@ def serve(game):
 
         Sections: drinks, cards, rules, souls, levels, player_levels, general (drink set odds, limits),
         opponent_choice (raw tuning values), mechanics (rules known from play),
+        guide (story progress and endings from public guides, mostly unverified),
         achievements (conditions and progress, hidden ones included). Without arguments it lists what each section holds.
         name filters entries by part of their name, in the language the game runs in.
         """

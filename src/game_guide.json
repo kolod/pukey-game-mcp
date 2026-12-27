@@ -1,0 +1,35 @@
+{
+ "about": "Story facts collected from public guides on 2026-12-27, not read from the game. Entries with verified=true were also confirmed in play or in the game's data.",
+ "story": [
+  {"name": "Story levels", "verified": true, "info": "Level 1 to 2 needs the Silver Key, level 2 to 3 the Golden Key. Each comes from a free soul (Silver Soul, Golden Soul) in the bar after 3 wins on that level."},
+  {"name": "Level 3 keys", "verified": false, "info": "Femme swallows both keys when level 3 starts and gives them back after 3 wins there. The stool then offers 'I want to open the door' and 'I want to close Hell'."},
+  {"name": "Goddess Fragment", "verified": false, "info": "Play Pukey Kiss on level 3 and win that match, then pick up the fragment. Pukey Kiss comes from drinking Asmoretto (Lustful Soul I); at level 1 it is usable only within 4 of your own limit. Chaos Trick and Resetting Shot may also give the card."},
+  {"name": "Level 4", "verified": false, "info": "With both keys and the Goddess Fragment choose 'I want to close Hell', then 'Swallow the pain of reality'. After 3 wins the final glass decides between Close Hell and Keep Toasting."},
+  {"name": "Candles", "verified": false, "info": "Candles are lives, unlocked at player levels 3, 6 and 10 (1, 2 and 3 candles). A loss costs one and leads to the restroom. A loss without candles is Game Over: the story restarts at level 1 without keys, while player level and coins are kept. Whether lost candles come back is unknown."},
+  {"name": "Cursed Souls", "verified": false, "info": "Found at the restroom mirror after a loss, 10 coins each, one per visit. I, II and III give +5, +8 and +12 to the limit and one more free Change each. Holding all three changes the ending behind the door, so see RIVEDER LE STELLE before taking the third."},
+  {"name": "Overkill", "verified": false, "info": "Finishing at least 10 above the limit. An Overkill win on level 3 or 4 can open Femme's room; an Overkill loss is needed for DARLING DIED."},
+  {"name": "Golden Key question", "verified": false, "info": "After the Golden Soul Femme asks whether a key unlocks or seals fate. No guide found mentions it, so it is probably only dialogue."}
+ ],
+ "endings": [
+  {"name": "PERDITION", "how": "Lose a match with no candles left."},
+  {"name": "LUSSURIA", "how": "Spend a third night in Femme's room: win by Overkill on level 3 or later and enter the room, three times. Guides differ on the details."},
+  {"name": "RIVEDER LE STELLE", "how": "Recover both keys on level 3 and open the door with fewer than three Cursed Souls. You can continue afterwards."},
+  {"name": "I'm In", "how": "Open the same door while holding all three Cursed Souls."},
+  {"name": "DARLING DIED", "how": "Lose by Overkill with a candle left, then climb the restroom stairs. The fall is random."},
+  {"name": "SELF-POLLUTION", "how": "Lower your own limit to 0 with Cool Off. Described by one guide only."},
+  {"name": "PANDORA'S BOX", "how": "Look at the paintings in order: Femme's room, the restroom, beside the suit of armour in the bar."},
+  {"name": "BEHOLD, HELL IS WITHIN YOU", "how": "Choose 'I want to close Hell' without the Goddess Fragment, or 'Fear the pain of reality' with it."},
+  {"name": "GODDESS REGAINED", "how": "True ending: clear level 4 with all three keys and choose Close Hell."},
+  {"name": "PARADISE LOST", "how": "Clear level 4 and choose Keep Toasting. Unlocks 99 Showdowns in Hell."},
+  {"name": "A TOAST TO HELL", "how": "Win all 99 rounds of 99 Showdowns in Hell."}
+ ],
+ "sources": [
+  "https://vgtimes.com/guides/177769-drunken-goddess-reflux-pukey-goddess-shot-trick-all-endings-deaths-and-achievements.html",
+  "https://pukeygoddess.wiki/walkthrough/",
+  "https://www.gametruth.com/guides/drunken-goddess-reflux-all-endings/",
+  "https://drunkengoddessreflux.quest/endings/drunken-goddess-reflux-all-endings-guide",
+  "https://game8.jp/pukey-goddess-shot-trick/853641",
+  "https://indiebase.jp/pukey-goddess-shot-trick-guide/",
+  "https://sakananogame.com/2026/12/10/pukey-goddess-shot-trick-all-endings-guide/"
+ ]
+}
