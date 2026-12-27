@@ -201,6 +201,8 @@ local COUNTERS = {
     KEY_SILVER = "Get the Silver Key", KEY_GOLD = "Get the Golden Key",
     KEY_GODDESS_FRAGMENT = "Get the Goddess Fragment", RABBIT_FOUND = "Find a rabbit",
     TOILET_SEARCH = "Search the restroom",
+    -- The game data only has the name of this counter; the condition was confirmed in play.
+    Glass_99 = "Raise a glass to 99 ABV",
 }
 
 -- Every achievement with its condition and progress, hidden ones included. Only reads: the same

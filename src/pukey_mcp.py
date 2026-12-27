@@ -27,6 +27,7 @@ MECHANICS = {
     "bust": "A drinker loses when their intoxication is greater than or equal to their limit.",
     "min_alcohol": "Intoxication cannot go below 0, so any reduction past 0 is wasted.",
     "max_coins": "Coins are capped at general.max_coins (999), so anything earned above that is lost.",
+    "max_abv": "99 is the highest ABV a glass can have, so multiplying it further is wasted: 9 x 16 gave 99, not 144.",
     "hand_limit": "When the hand is already at its limit, receiving new cards means either discarding "
                   "cards from the hand or declining the new ones.",
     "experience": "Player levels, which raise the limit and hand size, come from accumulated intoxication. "
@@ -41,8 +42,8 @@ MECHANICS = {
               "and those cards lower the intake from the next turn on, for two turns. They take up space in the hand.",
     "bell_of_confusion": "Femme's line 'I'm starting to feel strange...' after the Bell does not mean that it worked. "
                          "Only her intoxication after drinking shows it. When it works she drinks both glasses you leave.",
-    "demons_blessing": "After Demon's Blessing the state showed the base ABV of the doubled glass, so the card also "
-                       "worked as a Check. Seen once.",
+    "demons_blessing": "Several Demon's Blessings on one glass multiply each other, up to the 99 ABV maximum. The state keeps showing "
+                       "the base ABV of that glass. Once the card also revealed an unknown glass like a Check.",
     "rule_duration": "A rule Femme proposes is active for one turn only. Changing the proposal costs coins, more each time.",
     "last_call": "Last Call only matters when Femme could reach her limit on the turn it is active.",
     "change_price": "One or more changes per turn are free; hand_left_cost shows the price of the next one. On level 3 "
@@ -67,6 +68,10 @@ TACTICS = {
     "coin_finish": "When any glass would finish Femme and the weak glass is known, flip it to tails with Heaven or Hell "
                    "and drink the 9 yourself for more experience, if 9 keeps you below your limit. Check the side that "
                    "landed first.",
+    "glass_99": "For a 99 glass collect four Demon's Blessings (drink Mammotreau), Heaven or Hell and Double-Fist. Flip any "
+                "glass to tails, play all Blessings on it (9 x 16, capped at 99), then Double-Fist on the other two so "
+                "that Femme must take the 99. Take a 5/1/1 set: the other two add at most 6. Better Blessing levels need "
+                "fewer cards. Decline Chaos Trick meanwhile.",
     "triple": "Triple or Double is worth accepting while even the strongest multiplied glass keeps you below your limit. "
               "With a Check it moves Femme by 15 in one turn.",
     "armageddon": "Armageddon suits a hand with Checks and a Bell: find the Water and leave 9 or 18 for Femme. It is "
