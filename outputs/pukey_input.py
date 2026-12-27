@@ -10,8 +10,13 @@ The local MCP uses these helpers for its explicitly listed keyboard actions.
 import ctypes
 import time
 from ctypes import wintypes
+from pathlib import Path
+
+PROCESS_NAME = "PUKEY_GODDESS_SHOT_TRICK"
+WINDOW_CLASS = "UnrealWindow"  # Excludes the UE4SS console, which shares the process.
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
 KEYEVENTF_KEYUP = 0x0002
 SW_RESTORE = 9
@@ -35,6 +40,12 @@ user32.SetForegroundWindow.argtypes = [wintypes.HWND]
 user32.GetForegroundWindow.restype = wintypes.HWND
 user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.BringWindowToTop.argtypes = [wintypes.HWND]
+kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD,
+                                                wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+kernel32.K32EnumProcesses.argtypes = [ctypes.POINTER(wintypes.DWORD), wintypes.DWORD,
+                                      ctypes.POINTER(wintypes.DWORD)]
 
 
 class RECT(ctypes.Structure):
@@ -42,11 +53,42 @@ class RECT(ctypes.Structure):
                 ("right", wintypes.LONG), ("bottom", wintypes.LONG)]
 
 
+user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(RECT)]
 
 
-def find_game_window(title="酒鬼女神的酒诡"):
-    """The play window is the largest visible window carrying the game title."""
+def process_name(pid):
+    handle = kernel32.OpenProcess(0x1000, False, pid)
+    if not handle:
+        return ""
+    try:
+        buffer = ctypes.create_unicode_buffer(1024)
+        size = wintypes.DWORD(len(buffer))
+        if kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+            return Path(buffer.value).name.lower()
+    finally:
+        kernel32.CloseHandle(handle)
+    return ""
+
+
+def is_game_process(pid):
+    return process_name(pid).startswith(PROCESS_NAME.lower())
+
+
+def game_running():
+    """Whether any game process exists, even when its window is hidden."""
+    pids = (wintypes.DWORD * 16384)()
+    used = wintypes.DWORD()
+    if not kernel32.K32EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(used)):
+        return True  # Unknown is not proof that the game has closed.
+    return any(is_game_process(pid) for pid in pids[:used.value // ctypes.sizeof(wintypes.DWORD)] if pid)
+
+
+def find_game_window():
+    """The largest visible Unreal window that belongs to the game process.
+
+    The title is no guide: it changes with the game language, and a browser tab can carry it too.
+    """
     best = (None, None)
     area = 0
 
@@ -55,12 +97,13 @@ def find_game_window(title="酒鬼女神的酒诡"):
         nonlocal best, area
         if not user32.IsWindowVisible(hwnd):
             return True
-        length = user32.GetWindowTextLengthW(hwnd)
-        if length == 0:
+        buffer = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, buffer, len(buffer))
+        if buffer.value != WINDOW_CLASS:
             return True
-        buffer = ctypes.create_unicode_buffer(length + 1)
-        user32.GetWindowTextW(hwnd, buffer, length + 1)
-        if title not in buffer.value:
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if not is_game_process(pid.value):
             return True
         rect = RECT()
         if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):

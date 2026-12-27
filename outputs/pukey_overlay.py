@@ -4,7 +4,7 @@ Two independent feeds:
   * work/pukey-mailbox/hud.json - written by the Lua bridge: latest action.
   * work/thinking.txt          - written by the MCP client: what the agent is doing.
 
-The overlay hides when there is no thought text.
+The overlay hides when there is no thought text and exits once the game has closed.
 """
 
 import argparse
@@ -19,18 +19,20 @@ import time
 import tkinter as tk
 import tkinter.font as tkfont
 
+from pukey_input import game_running, is_game_process
+
 
 DEBUG = bool(os.environ.get("PUKEY_OVERLAY_DEBUG"))
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_TEXT = ROOT / "work" / "thinking.txt"
 DEFAULT_HUD = ROOT / "work" / "pukey-mailbox" / "hud.json"
-PROCESS_NAME = "PUKEY_GODDESS_SHOT_TRICK"
 
 BACKGROUND = "#141018"
+EXIT_GRACE = 15  # seconds without a game process before the overlay exits
+START_GRACE = 300  # the same, while the game has not been seen yet
 HUD_STALE = 25  # seconds without a bridge update before the counters read as unknown
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
-kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
 user32.EnumWindows.argtypes = [ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM),
                                wintypes.LPARAM]
@@ -40,10 +42,6 @@ user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintyp
 user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
 user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
-kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD,
-                                                wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
-kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
 GWL_EXSTYLE = -20
 WS_EX_LAYERED = 0x00080000
@@ -71,20 +69,6 @@ def wrap_text(text, font, limit):
     return "\n".join(lines)
 
 
-def process_name(pid):
-    handle = kernel32.OpenProcess(0x1000, False, pid)
-    if not handle:
-        return ""
-    try:
-        buffer = ctypes.create_unicode_buffer(1024)
-        size = wintypes.DWORD(len(buffer))
-        if kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
-            return Path(buffer.value).name.lower()
-    finally:
-        kernel32.CloseHandle(handle)
-    return ""
-
-
 def find_game_window():
     found = []
 
@@ -95,7 +79,7 @@ def find_game_window():
         user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         if not pid.value:
             return True
-        if not process_name(pid.value).startswith(PROCESS_NAME.lower()):
+        if not is_game_process(pid.value):
             return True
         rect = wintypes.RECT()
         if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
@@ -129,6 +113,8 @@ class Overlay:
         self.geometry = None
         self.shown = False
         self.hwnd = None
+        self.game_seen = False
+        self.last_alive = self.last_check = time.monotonic()
 
         self.root = tk.Tk()
         self.root.title("pukey-think")
@@ -228,7 +214,22 @@ class Overlay:
                   f"at {x},{y} {self.width}x{height}", flush=True)
         return True
 
+    def game_gone(self):
+        """Check about every two seconds; the grace period covers launcher hand-offs."""
+        now = time.monotonic()
+        if now - self.last_check < 2:
+            return False
+        self.last_check = now
+        if game_running():
+            self.game_seen = True
+            self.last_alive = now
+            return False
+        return now - self.last_alive >= (EXIT_GRACE if self.game_seen else START_GRACE)
+
     def update(self):
+        if self.game_gone():
+            self.root.destroy()
+            return
         hud = self.read_hud()
         self.refresh_text(self.read_text(hud))
         visible = self.place()
