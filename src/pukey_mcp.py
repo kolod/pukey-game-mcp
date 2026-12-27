@@ -27,6 +27,12 @@ MECHANICS = {
     "max_coins": "Coins are capped at general.max_coins (999), so anything earned above that is lost.",
     "hand_limit": "When the hand is already at its limit, receiving new cards means either discarding "
                   "cards from the hand or declining the new ones.",
+    "experience": "Player levels, which raise the limit and hand size, come from accumulated intoxication. "
+                  "Winning with little intoxication therefore earns less, while drinking more risks a bust. "
+                  "player_levels.xp lists the experience each level needs.",
+    "double_fist_finish": "Drinking two glasses is a good way to finish a round with more intoxication, but only "
+                          "when the result is certain: the two glasses keep you below your limit, and the glass "
+                          "left for Femme takes her to hers this turn.",
 }
 # Native skip actions that get_state applies without asking the model.
 AUTO_SKIP_IDS = ("skip_intro", "skip_comic")
@@ -70,6 +76,9 @@ RULES = (
     "降醉牌可能同时降低自己的上限，双杯双饮让自己喝两杯，"
     "迷惑类牌可以让梵多喝，破杯类牌可以让自己跳过当回合饮酒。牌的实际效果和数量以当前牌面为准。"
     "降醉同时降上限时比较净余量。醉意最低为 0，超出的降醉量会浪费。"
+    "升级靠累积醉意，低醉意获胜的经验较少。先保证获胜；确认不会爆酒时，优先选让自己喝得更多的赢法，"
+    "不为经验冒爆酒的风险。"
+    "收尾时可用双杯牌多喝，但须能准确算出结果：自己喝完两杯仍低于上限，且留给梵的那一杯必定让她本回合达到上限。"
     "先用信息或准备类牌，再用会立即进入选杯的牌。同回合可连续用多张合法牌，每次重新读状态。"
     "\n手牌超过上限时，scene=discard。cards 按手牌位置列出等级、门槛、当前等级效果和 selected。"
     "先比较重复牌、下一轮用得上的牌和长期价值，再标记要弃的牌。已标记的牌可撤销，"
