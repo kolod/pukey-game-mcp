@@ -70,8 +70,9 @@ TACTICS = {
                    "landed first.",
     "glass_99": "For a 99 glass collect four Demon's Blessings (drink Mammotreau), Heaven or Hell and Double-Fist. Flip any "
                 "glass to tails, play all Blessings on it (9 x 16, capped at 99), then Double-Fist on the other two so "
-                "that Femme must take the 99. Take a 5/1/1 set: the other two add at most 6. Better Blessing levels need "
-                "fewer cards. Decline Chaos Trick meanwhile.",
+                "that Femme must take the 99. Take a 5/1/1 set: the other two add at most 6. Decline Chaos Trick "
+                "meanwhile. With Greedy Soul II and at least 22 intoxication three Blessings are enough for a plain 5 "
+                "(5 x 27): lock a 5/5/1 set and one Check always tells where a 5 is. This gave an Overkill win in six turns.",
     "triple": "Triple or Double is worth accepting while even the strongest multiplied glass keeps you below your limit. "
               "With a Check it moves Femme by 15 in one turn.",
     "armageddon": "Armageddon suits a hand with Checks and a Bell: find the Water and leave 9 or 18 for Femme. It is "
