@@ -2,6 +2,9 @@
 local mailbox = os.getenv("PUKEY_MCP_DIR")
 if not mailbox or mailbox == "" then return end
 
+-- The launcher copies game_texts.lua next to this file.
+local gameTexts = require("game_texts")
+
 -- Minimal JSON encoder: the mod runs without external Lua libraries.
 local function quote(value)
     return '"' .. value:gsub('[%z\1-\31\\"]', function(c)
@@ -125,6 +128,22 @@ local function labelText(widget)
     if line == "" then return nil end
     local cut = utf8.offset(line, 41)
     return cut and line:sub(1, cut - 1) or line
+end
+
+-- Whether a game label equals one of the texts in a game_texts.lua entry, ignoring case and extra whitespace.
+-- Only ASCII letters are lowered, so the bytes of Chinese and Japanese text stay intact.
+local function sameText(label, texts)
+    local function normalize(value)
+        value = value:gsub("\194\160", " "):gsub("\227\128\128", " ") -- no-break and ideographic spaces
+        value = value:gsub("[ \t\r\n]+", " "):gsub("^ ", ""):gsub(" $", "")
+        return (value:gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end))
+    end
+    if type(label) ~= "string" then return false end
+    label = normalize(label)
+    for _, expected in ipairs(texts) do
+        if label == normalize(expected) then return true end
+    end
+    return false
 end
 
 -- First label found in a widget or its children, searched a few levels deep.
@@ -418,7 +437,7 @@ local function snapshot()
                 shown(panel.TextBlock_SkillName2) and labelText(panel.TextBlock_SkillName2) or nil
         end)
         if okRule and ruleName then data.rule = ruleName end
-        if okRule and secondRule and secondRule ~= "文本块" and secondRule ~= ruleName then
+        if okRule and secondRule and not sameText(secondRule, gameTexts.empty_label) and secondRule ~= ruleName then
             data.second_rule = secondRule
         end
         local okCoin, coin = pcall(function() return mainPanel.WB_Coin end)
@@ -523,7 +542,7 @@ local function snapshot()
             local root = fullName(tutorialPanel):match("^%S+%s+(.+)$")
             for _, button in ipairs(FindAllOf("WB_TutorialDialogButton_C") or {}) do
                 if root and valid(button) and shown(button) and fullName(button):find(root .. ".", 1, true)
-                    and (fullName(button):match("%.OkButton$") or labelText(button.NavText) == "OK") then
+                    and (fullName(button):match("%.OkButton$") or sameText(labelText(button.NavText), gameTexts.ok)) then
                     tutorialButton = button
                     break
                 end
@@ -653,7 +672,7 @@ local function snapshot()
         if accept then add("accept", "OK", press(accept)) end
         local _, navText = pcall(function() return commonButton.NavText end)
         local label = labelText(navText) or (accept and childText(accept))
-        if label == "OK" or label == "确定" or label == "确认" then
+        if sameText(label, gameTexts.ok) then
             add("key_enter", "Press OK (Enter)", function() end)
         end
     end
@@ -682,7 +701,7 @@ local function snapshot()
         end
         local leftCost, rightCost = costOf("TextBox_UseCoin_Left_01"), costOf("TextBox_UseCoin_Right_01")
         local rightLabel = text((handChoice.UseMoneyRight and handChoice.TextBox_UseCoin_Right_00 or handChoice.TextBox_Right):GetText())
-        local drinkOffer = rightLabel == "就是它了" or rightLabel == "Lock In"
+        local drinkOffer = sameText(rightLabel, gameTexts.lock_in)
         if searchPanel then
             data.choice_purpose = "exploration_offer"
             local offer = {details = textsIn(searchPanel, 12)}
@@ -710,7 +729,7 @@ local function snapshot()
                     end
                 end)
             end
-        elseif rightLabel == "接受" or rightLabel == "Accept" then
+        elseif sameText(rightLabel, gameTexts.accept) then
             data.choice_purpose = "rule_offer"
             local suggested = wrapper("WB_MainGame_SuggestFamRule_C")
             if suggested then
@@ -817,7 +836,7 @@ local function snapshot()
             local seen = {}
             data.card_preview = {}
             for _, line in ipairs(textsIn(detail, 12)) do
-                if not seen[line] and line ~= "无法使用" then
+                if not seen[line] and not sameText(line, gameTexts.card_unusable) then
                     table.insert(data.card_preview, line)
                     seen[line] = true
                 end
@@ -891,10 +910,10 @@ local function snapshot()
             local title = text(actor.FocusingText)
             local entry = {point_id = point, label = label, used = actor.bIsInteracted == true}
             if title ~= "" then entry.description = title end
-            if label == "交谈" or label == "Talk" or label == "話す" then
+            if sameText(label, gameTexts.talk) then
                 entry.name = "Bartender"
                 entry.kind = "talk"
-            elseif label == "返回吧台" or label == "Return to the Bar" or label == "バーへ戻る" then
+            elseif sameText(label, gameTexts.return_to_bar) then
                 entry.name = "Bar"
                 entry.kind = "return_to_bar"
             else
