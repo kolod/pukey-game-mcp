@@ -42,7 +42,7 @@ Glasses are numbered from left to right as shown on screen. The same set of drin
 
 - `rules` lists all active rules and their effects; `proposed_rules` lists the rules in the currently visible proposal.
 - `coin_flip` distinguishes between spinning and the result. Depending on the actions available, stop the coin immediately, or wait for heads or tails before stopping when the game offers those actions.
-- If "Return to the Bar" appears after a draw, automatic play performs that action and reads the scene again.
+- If "Back to the Bar" appears after a draw, automatic play performs that action and reads the scene again.
 - The in-game overlay only shows action captions. Round and turn information is still returned through MCP.
 
 ## Use DeepSeek directly

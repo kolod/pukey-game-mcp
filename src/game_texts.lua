@@ -11,11 +11,9 @@ return {
     -- Room interaction that starts a conversation with the bartender.
     talk = {"交谈", "Talk", "話す"},
     -- Room interaction that leads back to the bar, for example after a draw.
-    return_to_bar = {"返回吧台", "Return to the Bar", "バーへ戻る"},
+    return_to_bar = {"返回吧台", "Back to the Bar", "Return to the Bar", "バーへ戻る"},
     -- Note on a card that cannot be played; dropped from the card preview.
-    -- TODO: add the English text once it has been seen in the game.
-    card_unusable = {"无法使用"},
+    card_unusable = {"无法使用", "Unavailable"},
     -- Editor placeholder left in the second rule label when there is no second rule.
-    -- TODO: add the English text once it has been seen in the game.
-    empty_label = {"文本块"},
+    empty_label = {"文本块", "Text Block"},
 }

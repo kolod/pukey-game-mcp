@@ -230,6 +230,20 @@ local function press(button)
     end
 end
 
+-- Function that opens the hand panel through its button inside the given owner panel, or nil
+-- while that button cannot be clicked. Broadcasting OnClicked does nothing here: the game opens
+-- the panel from the button's own HandleClicked. Matching by owner path also skips the widget
+-- templates, which have the same class but are never drawn.
+local function handOpener(owner)
+    local root = fullName(owner):match("^%S+%s+(.+)$")
+    for _, button in ipairs(FindAllOf("WB_MainGame_HandCheckButton_C") or {}) do
+        if root and valid(button) and fullName(button):find(root .. ".", 1, true) and shown(button) then
+            local ok, enabled = pcall(function() return button.OpenButton:GetIsEnabled() end)
+            if ok and enabled then return function() button:HandleClicked() end end
+        end
+    end
+end
+
 -- State kept between snapshots, because the game does not expose it directly.
 local lockedOffer
 local glassLayout
@@ -445,20 +459,19 @@ local function snapshot()
             local okText, value = pcall(function() return coin.Money_text:GetText():ToString() end)
             if okText and tonumber(value) then data.coins = tonumber(value) end
         end
-        local handButton = not locked and buttonIn("WB_MainGame_HandCheckButton_C")
-        if handButton then add("view_hand", "View hand", press(handButton)) end
-        local statusButton = buttonIn("WB_MainGame_StatusCheckButton_C")
-        if statusButton then add("view_status", "View status", press(statusButton)) end
     end
     -- These panels are children of the HUD, so IsInViewport is false even when they are drawn.
     local bonusPanel = find("WB_MainGame_DrinkDeckBonus_C")
     if bonusPanel and shown(bonusPanel) then data.bonus = textsIn(bonusPanel, 8) end
-    -- The hand panel is a separate widget that only exists while it is open.
-    local handPanel = find("WB_MainGame_HandCheck_C")
-    if handPanel and shown(handPanel) then
-        data.hand = textsIn(handPanel, 10)
-        local closeButton = buttonIn("WB_MainGame_HandCheck_C")
-        if closeButton then add("close_hand", "Close hand", press(closeButton)) end
+    -- The hand panel covers the table, so closing it is the only action offered.
+    -- A closed panel can linger in memory, hence the on-screen check in widget().
+    local handPanel = widget("WB_MainGame_HandCheck_C")
+    if handPanel then
+        data.scene = "hand_check"
+        data.hand = textsIn(handPanel, 30)
+        data.actions, handlers, actionSlots = {}, {}, {}
+        add("close_hand", "Close hand", function() handPanel:OnReturn() end)
+        return data, handlers
     end
 
     -- Menus and startup screens.
@@ -761,12 +774,8 @@ local function snapshot()
         end
         -- "View hand" lives inside this same panel. The game only enables it in some phases,
         -- so it is offered only while the underlying button is actually clickable.
-        local checkOpen = nil
-        pcall(function() checkOpen = handChoice.HandCheckButton.OpenButton end)
-        if valid(checkOpen) then
-            local okEnabled, openEnabled = pcall(function() return checkOpen:GetIsEnabled() end)
-            if okEnabled and openEnabled then add("view_hand", "View hand", press(checkOpen)) end
-        end
+        local openHand = handOpener(handChoice)
+        if openHand then add("view_hand", "View hand", openHand) end
         if not handChoice:IsMenuInputLocked() then
             if handChoice.NavButtonLeft:IsVisible() and handChoice.NavButtonLeft:CanBeNavigated() then
                 local label = handChoice.UseMoney and handChoice.TextBox_UseCoin_Left_00 or handChoice.TextBox_Left
@@ -911,7 +920,7 @@ local function snapshot()
             local entry = {point_id = point, label = label, used = actor.bIsInteracted == true}
             if title ~= "" then entry.description = title end
             if sameText(label, gameTexts.talk) then
-                entry.name = "Bartender"
+                entry.name = "Femme"
                 entry.kind = "talk"
             elseif sameText(label, gameTexts.return_to_bar) then
                 entry.name = "Bar"

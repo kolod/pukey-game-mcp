@@ -30,7 +30,7 @@ RULES = (
     "「查看」可能触发对白、探索奖励或饮酒选项，按游戏接下来的可选动作决定。"
     "kind=picture_frame 是相框。soul_offer 是相框里的灵魂选项，先读 exploration_offer 的名称和效果、"
     "双方选项费用与当前金币，再按按钮标签决定是否接受。仅限下一轮的效果不计入本轮。"
-    "要对决就与梵（Bartender）交谈，推进对白，再选择动作标签为「和梵一决胜负」的选项。"
+    "要对决就与梵（Femme）交谈，推进对白，再选择动作标签为「和梵一决胜负」的选项。"
     "平局会进入后续场景。出现「返回吧台」时回吧台，等游戏加载完成后再继续酒局。"
     "interaction_pending 或 choice_pending 表示正在过渡，等待并重新读取状态。"
     "last_room_interaction.status 表示目标交互是否得到游戏确认。有明确 OK 的弹窗可用 key_enter。"
