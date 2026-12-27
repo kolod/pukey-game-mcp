@@ -203,6 +203,7 @@ local COUNTERS = {
     TOILET_SEARCH = "Search the restroom",
     -- The game data only has the name of this counter; the condition was confirmed in play.
     Glass_99 = "Raise a glass to 99 ABV",
+    ONE_NIGHT = "Enter Femme's room after an Overkill win on level 3 or later",
 }
 
 -- Every achievement with its condition and progress, hidden ones included. Only reads: the same
