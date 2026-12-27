@@ -45,11 +45,14 @@ local function load(reference)
 end
 
 -- All loaded assets of a class, sorted by the given numeric or text key. Only objects from the game
--- files count: the hand holds temporary copies of cards, and those may have been modified.
-local function assets(class, convert, key)
+-- files count: the hand and the glasses on the table hold temporary copies, which may have been
+-- modified. Copies live inside another object, so their path has a colon, for example in a level.
+-- Assets whose name matches the optional pattern are left out.
+local function assets(class, convert, key, except)
     local out = {}
     for _, asset in ipairs(FindAllOf(class) or {}) do
-        if valid(asset) and asset:GetFullName():find(" /Game/", 1, true) and asset.bIsEnabled then
+        if valid(asset) and asset:GetFullName():find("^%S+ /Game/[^:]+$") and asset.bIsEnabled
+            and not (except and assetName(asset):find(except)) then
             out[#out + 1] = convert(asset)
         end
     end
@@ -249,7 +252,9 @@ return function()
     if not rule or not valid(library) then return nil, "The game data is not loaded yet." end
     local catalog = {
         drinks = assets("BCS_DrinkDataAsset", readDrink, "id"),
-        cards = assets("BCS_SkillItemDataAsset", function(card) return readCard(card, library) end, "id"),
+        -- Femme's rules are stored as skill items too, but they are listed separately.
+        cards = assets("BCS_SkillItemDataAsset", function(card) return readCard(card, library) end, "id",
+            "^DA_FamSkillItem_"),
         rules = {},
         souls = assets("BCS_SoulDataAsset", readSoul, "id"),
         levels = list(rule.GameLevelDatas, function(reference) return readLevel(load(reference)) end),

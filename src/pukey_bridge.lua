@@ -249,6 +249,9 @@ end
 -- State kept between snapshots, because the game does not expose it directly.
 local lockedOffer
 local glassLayout
+-- Traces of card targeting left behind by an earlier card (seen after Demon's Blessing): glasses with
+-- the flag still set and the Return button. Also when the last card was played. See staleTargeting.
+local staleTargets, cardPlayedAt = {}, 0
 local interactionUntil = 0
 local lastRoomInteraction
 local choiceUntil = 0
@@ -341,6 +344,20 @@ end
 local function rememberCoinResult(widget, round, turn)
     lastCoinResult = {face = widget.IsFront and "front" or "back", round = round, turn = turn}
     return lastCoinResult
+end
+
+-- While the hand is shown no card is waiting for a target, so a flag or Return button present now is
+-- a leftover and must not make the next drinking selection look like a card target.
+local function staleTargeting(trickReturn, board)
+    local stale = {}
+    if trickReturn then stale[fullName(trickReturn)] = true end
+    pcall(function()
+        board.GlassesOnBoard:ForEach(function(_, item)
+            local glass = item:get()
+            if valid(glass) and glass.WaitSelectForSkill == true then stale[fullName(glass)] = true end
+        end)
+    end)
+    return stale
 end
 
 -- Give each glass a left-to-right number that stays stable for the whole turn.
@@ -444,7 +461,7 @@ local function discardState(data, add, panel, progress, library, locked)
             add(id, (entry.selected and "Keep " or "Mark for discard: ") .. label, function()
                 selection:Toggle(item)
                 if selection:IsSelected(item) == entry.selected then
-                    return "游戏没有改变这张牌的弃牌标记。"
+                    return "The game did not change the discard mark of this card."
                 end
                 panel:RefreshDiscardVisuals()
             end)
@@ -453,7 +470,7 @@ local function discardState(data, add, panel, progress, library, locked)
     if data.discard_can_confirm then
         add("confirm_discard", "Discard marked cards: " .. table.concat(selectedIndices, ", "), function()
             local confirmed = panel:ConfirmDiscard()
-            if confirmed == false then return "游戏未接受弃牌确认。" end
+            if confirmed == false then return "The game did not accept the discard." end
             discardLockedUntil = os.time() + 2
         end)
     end
@@ -538,7 +555,7 @@ local function snapshot()
                                 reached = true
                             end
                         end
-                        if not reached then return "菜单暂未接受选择。" end
+                        if not reached then return "The menu did not accept the choice yet." end
                     end)
                 end
             end)
@@ -742,7 +759,7 @@ local function snapshot()
     elseif comicSkip and comicSkip:CanSkip() then
         data.scene = "comic"
         add("skip_comic", "Skip story scene", function()
-            if not comicSkip:RequestSkip() then return "游戏暂未接受跳过。" end
+            if not comicSkip:RequestSkip() then return "The game did not accept the skip yet." end
         end)
         return data, handlers
     end
@@ -874,6 +891,8 @@ local function snapshot()
     if preTurn then
         -- Hand cards before drinking: inspect, play, or go on to choosing a glass.
         data.scene = "before_turn"
+        -- The hand stays up for a moment after a card is played; what appears then is not a leftover.
+        if os.time() - cardPlayedAt >= 2 then staleTargets = staleTargeting(trickReturn, game.GlassPlacementHandler) end
         local nextHand = preTurn.WB_ChoiseHandItem_Right
         data.cards = {}
         local panelPath = fullName(preTurn):match("^%S+%s+(.+)$")
@@ -913,7 +932,10 @@ local function snapshot()
             if enabled then
                 local id = "use_card_" .. i
                 entry.action = id
-                add(id, "Play card: " .. name, function() preTurn:OnSelected_Event(card) end)
+                add(id, "Play card: " .. name, function()
+                    cardPlayedAt = os.time()
+                    preTurn:OnSelected_Event(card)
+                end)
             end
         end) end
         local detail = preTurn.WB_CommonDialogue
@@ -1067,10 +1089,18 @@ local function snapshot()
         if #glasses > 0 then
             data.scene = "glass_selection"
             data.glasses = {}
-            local cardTargeting = trickReturn ~= nil
+            -- A Return button that works, or that was not there with the hand, belongs to a waiting card.
+            local returnShown = trickReturn ~= nil
+                and (trickReturn:IsSkipAvailable() or not staleTargets[fullName(trickReturn)])
+            local cardTargeting, leftover = returnShown, trickReturn ~= nil and not returnShown
             for _, glass in ipairs(glasses) do
-                if glass.actor.WaitSelectForSkill == true then cardTargeting = true end
+                if glass.actor.WaitSelectForSkill == true then
+                    if staleTargets[glass.key] and not returnShown then leftover = true else cardTargeting = true end
+                end
             end
+            -- Right after a card is played its Return button may not work yet, so leftovers cannot be told
+            -- from the real thing. Offer no glass until that is settled.
+            if leftover and os.time() - cardPlayedAt < 2 then locked = true end
             data.glass_purpose = cardTargeting and "card_target" or "drink"
             for _, glass in ipairs(glasses) do
                 local i = glass.position
@@ -1304,7 +1334,7 @@ local function handle(verb, version, id, reason)
     if verb == "state" then return {ok = true, state = state} end
     if verb == "diag" then return {ok = true, diag = diagnose(state)} end
     if verb ~= "act" or tonumber(version) ~= state.revision or not handlers[id] then
-        return {ok = false, error = "状态已改变，或动作当前不可用。", state = state}
+        return {ok = false, error = "The state has changed, or the action is not available now.", state = state}
     end
     local label
     for _, entry in ipairs(state.actions or {}) do

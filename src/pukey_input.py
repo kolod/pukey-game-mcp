@@ -137,7 +137,7 @@ def tap(name, pause=0.12):
     """Press and release one key from VK in whichever window has the focus."""
     vk = VK.get(name.lower())
     if vk is None:
-        raise ValueError(f"未知按键：{name}")
+        raise ValueError(f"Unknown key: {name}")
     user32.keybd_event(vk, 0, 0, 0)
     time.sleep(0.03)
     user32.keybd_event(vk, 0, KEYEVENTF_KEYUP, 0)
