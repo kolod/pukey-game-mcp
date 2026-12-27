@@ -303,6 +303,20 @@ local function readRule(asset, library)
     return rule
 end
 
+-- Whether the soul of a point has already been swallowed. The point keeps its data until the room
+-- is loaded again, so the soul subsystem is asked instead. A soul that was only declined stays.
+local function soulTaken(point, soulID)
+    local taken = false
+    pcall(function()
+        local souls = find("BCS_SoulSubsystem")
+        if not souls then return end
+        -- One-time souls cannot be acquired twice. Repeatable ones can, but leave their point.
+        taken = (souls:IsSoulAcquired(soulID) and not souls:CanAcquireSoul(soulID))
+            or not valid(souls:GetAssignedSoul(point))
+    end)
+    return taken
+end
+
 -- What an exploration point holds right now: whether there is anything at all, and its soul if any.
 local function readPoint(actor)
     local isReward = false
@@ -318,6 +332,7 @@ local function readPoint(actor)
         if filled and text(reward.SoulID) ~= "None" then
             soul = {id = text(reward.SoulID), name = text(reward.RewardChoiceTitle),
                 effect = text(reward.RewardChoiceDescriptionSub), cost = reward.RequiredCoin}
+            if soulTaken(actor.InteractPointID, reward.SoulID) then filled = false end
         end
     end)
     return filled, soul, false

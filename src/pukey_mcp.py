@@ -33,6 +33,8 @@ MECHANICS = {
     "double_fist_finish": "Drinking two glasses is a good way to finish a round with more intoxication, but only "
                           "when the result is certain: the two glasses keep you below your limit, and the glass "
                           "left for Femme takes her to hers this turn.",
+    "cool_off": "The max intoxication that Cool Off takes away is lost for good, not only for this round. Play it "
+                "only when a loss is otherwise likely, and discard it first when the hand is over its limit.",
 }
 # Native skip actions that get_state applies without asking the model.
 AUTO_SKIP_IDS = ("skip_intro", "skip_comic")
@@ -83,6 +85,7 @@ RULES = (
     "\n手牌超过上限时，scene=discard。cards 按手牌位置列出等级、门槛、当前等级效果和 selected。"
     "先比较重复牌、下一轮用得上的牌和长期价值，再标记要弃的牌。已标记的牌可撤销，"
     "按 discard_remaining 补足张数，discard_can_confirm 为真时核对即将弃掉的牌并确认。"
+    "Cool Off 降低的醉意上限是永久损失，不只影响本轮：只在不用就很可能输时才使用，超出手牌上限时优先弃掉它。"
     "弃牌界面不会使用卡牌。未知酒值和胜率不要编造。"
     "\n抛硬币。scene=coin_flip 时使用 actions 里的按停动作。若游戏允许看动画时机，可让桥接等待指定面。"
     "只有 coin_flip.stage=result 或 last_coin_flip 才表示实际落下的面。没有可靠的正反面与效果对应时，不猜测结果。"
