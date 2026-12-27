@@ -17,6 +17,9 @@ $releaseUrl = 'https://github.com/UE4SS-RE/RE-UE4SS/releases/download/v4.0.0/UE4
 $sha256 = '251AD0D1381A241750E036F5918CBF2B5D7EC58EBC608CB2DD09D459D0C81E45'
 $gameExe = "$game.exe"
 
+if (!(Get-Command -Name 'uv' -CommandType Application -ErrorAction SilentlyContinue)) {
+    throw 'Install uv first: https://docs.astral.sh/uv/'
+}
 if (!(Test-Path -LiteralPath (Join-Path $steamSource $gameExe) -PathType Leaf)) {
     throw "Game executable is missing from $steamSource"
 }
@@ -79,8 +82,8 @@ Write-Output "Game resolution ${Width}x${Height}"
 $overlay = @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" |
     Where-Object { $_.CommandLine -like '*pukey_overlay.py*' })
 if ($overlay.Count -eq 0) {
-    Start-Process -FilePath 'py' -WorkingDirectory (Split-Path $PSScriptRoot -Parent) `
-        -ArgumentList @('-3', '-X', 'utf8', "`"$(Join-Path $PSScriptRoot 'pukey_overlay.py')`"") -WindowStyle Hidden |
+    Start-Process -FilePath 'uv' -WorkingDirectory (Split-Path $PSScriptRoot -Parent) `
+        -ArgumentList @('run', '--locked', 'python', '-X', 'utf8', "`"$(Join-Path $PSScriptRoot 'pukey_overlay.py')`"") -WindowStyle Hidden |
         Out-Null
     Write-Output 'Thought overlay started'
 } else {

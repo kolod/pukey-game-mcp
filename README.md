@@ -6,11 +6,10 @@ You need to install the Steam version of the game yourself. This repository prov
 
 ## Launch
 
-You need Steam running and signed in, the game installed, and Python 3.11 or newer with the `py` launcher and Tkinter.
+You need Steam running and signed in, the game installed, and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv finds or downloads Python 3.11 or newer and installs the dependencies pinned in `uv.lock`.
 
 ```powershell
-py -3 -m venv .venv
-& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+uv sync --locked
 
 # Replace with the folder opened by "Browse local files" in Steam
 & .\outputs\start_pukey.ps1 -SteamGame 'D:\SteamLibrary\steamapps\common\PUKEY_GODDESS_SHOT_TRICK' -Visible -Width 1280 -Height 720
@@ -26,8 +25,11 @@ Replace both paths below with the absolute path to your own copy of the reposito
 {
   "mcpServers": {
     "pukey-game": {
-      "command": "C:/path/to/pukey-game-mcp/.venv/Scripts/python.exe",
-      "args": ["-X", "utf8", "C:/path/to/pukey-game-mcp/outputs/pukey_mcp.py", "mcp"]
+      "command": "uv",
+      "args": [
+        "run", "--locked", "--project", "C:/path/to/pukey-game-mcp",
+        "python", "-X", "utf8", "C:/path/to/pukey-game-mcp/outputs/pukey_mcp.py", "mcp"
+      ]
     }
   }
 }
@@ -46,9 +48,9 @@ Glasses are numbered from left to right as shown on screen. The same set of drin
 ## Use DeepSeek directly
 
 ```powershell
-& .\.venv\Scripts\python.exe -X utf8 .\outputs\pukey_mcp.py play --steps 40 --goal 'Continue the drinking game from the current save'
+uv run --locked python -X utf8 .\outputs\pukey_mcp.py play --steps 40 --goal 'Continue the drinking game from the current save'
 ```
 
 The script reads the `DEEPSEEK_API_KEY` environment variable. If it is not set, the script asks for the key in the terminal with hidden input. This mode sends structured game state to the DeepSeek API. When you use MCP, the connected client decides which model to use.
 
-Run `py -3 -X utf8 .\outputs\pukey_mcp.py state` for a read-only check of the bridge state. Later parts of the game and different routes may contain screens that are not supported yet; `actions` lists the actions currently recognized.
+Run `uv run --locked python -X utf8 .\outputs\pukey_mcp.py state` for a read-only check of the bridge state. Later parts of the game and different routes may contain screens that are not supported yet; `actions` lists the actions currently recognized.

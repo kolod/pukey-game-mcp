@@ -1,0 +1,11 @@
+[project]
+name = "pukey-game-mcp"
+version = "0.1.0"
+description = "Local Windows MCP bridge for Drunken Goddess Reflux"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["mcp==1.30.0"]
+
+[tool.uv]
+# The scripts in outputs/ run in place, so there is nothing to build or install.
+package = false
