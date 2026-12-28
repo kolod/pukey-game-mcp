@@ -33,8 +33,9 @@ SOULS = [
 # Souls for one round only, bought when there are coins to spare.
 ROUND_SOULS = ["Drunkard's Soul", "Blessed Soul", "Greedy Soul Ⅴ", "Prideful Soul Ⅴ"]
 # Cards in the order they are given up when the hand is over its limit, and how many of each are worth keeping.
-DISCARD_ORDER = ["Cool Off", "Resetting Shot", "Doping", "Breakthrough", KISS, FIST, CHECK, BELL, COIN, BLESSING]
-KEEP_AT_MOST = {FIST: 2, CHECK: 2, BELL: 1, KISS: 1, COIN: 2}
+# Double-Fist stays to the end: it is the card that makes Femme take the glass left for her.
+DISCARD_ORDER = ["Cool Off", "Resetting Shot", "Doping", "Breakthrough", KISS, BELL, CHECK, COIN, BLESSING, FIST]
+KEEP_AT_MOST = {FIST: 1, CHECK: 1, BELL: 1, KISS: 1, COIN: 1}
 # How unwelcome each rule is; a proposal is changed from 2 up. Rules not listed do no harm.
 RULE_COST = {"Astaquila": 2, "Femme's Blessing": 3, "Demon's Decree": 1, "Hangover": 1, "Limit": 1,
              "Brain Fog": 1, "Trick Tax": 1}

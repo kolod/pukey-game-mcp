@@ -23,6 +23,13 @@ BELL_SUCCESS = {1: 0.5, 2: 0.7, 3: 0.9, 4: 1.0}
 # The coin turns a glass into Hellspirytus (tails) or Water (heads).
 COIN_ABV = {"back": 9, "front": -3}
 MAX_ABV = 99
+# Femme does not pick evenly between the two glasses left: she took the stronger one in 15 of 37 cases seen, and
+# never one strengthened by Demon's Blessing (0 of 4). These are chances for the stronger glass.
+PICKS_STRONGER = 0.4
+PICKS_BLESSED = 0.15
+BLESSED_ABV = 15
+# What a strengthened glass is worth while the card that delivers it is still missing.
+UNDELIVERED = 0.45
 WEAK, STRONG = (1, "Hellmouth"), (5, "Hellquila")
 
 
@@ -46,6 +53,14 @@ def blessing_factor(alcohol):
     return next((factor for needed, factor in ((46, 5), (34, 4), (22, 3), (10, 2)) if alcohol >= needed), 1)
 
 
+def picks_first(one, two):
+    """Chance that Femme takes the first of two glasses, judged by their ABV."""
+    if one == two:
+        return 0.5
+    stronger = PICKS_BLESSED if max(one, two) >= BLESSED_ABV else PICKS_STRONGER
+    return stronger if one > two else 1 - stronger
+
+
 def potential(me, held):
     """Rough intoxication that the cards in hand can still give Femme on later turns."""
     blessings = held.get(BLESSING, 0)
@@ -55,17 +70,17 @@ def potential(me, held):
     if factor == 1:
         # Blessings are not usable yet, but probably will be soon.
         factor, weight = 2, 0.4
-    base, share, total = (9 if held.get(COIN) else 5), 1.0, 0.0
+    # Only these cards make sure that a strengthened glass reaches her.
+    deliveries = held.get(FIST, 0) + held.get(KISS, 0) + held.get(BELL, 0) * 0.5
+    base, total = (9 if held.get(COIN) else 5), 0.0
     while blessings > 0:
         used = 1
         while used < blessings and base * factor ** used < 90:
             used += 1
-        total += (min(MAX_ABV, base * factor ** used) - 4) * share
+        total += (min(MAX_ABV, base * factor ** used) - 4) * (1 if deliveries >= 1 else UNDELIVERED)
         blessings -= used
-        base, share = 5, 0.8
-    # Without one of these cards Femme may simply take another glass.
-    if not any(held.get(card) for card in (FIST, CHECK, KISS, BELL)):
-        weight /= 2
+        deliveries -= 1
+        base = 5
     return weight * total
 
 
@@ -135,21 +150,25 @@ def plan(pos, drinks, known=None, coined=None):
             return min(MAX_ABV, value * times) if value > 0 else value
 
         options = []
-        for i in range(3):
+        # Among equal options the last glass is mine: the first one held a strong drink more often than expected.
+        for i in (2, 1, 0):
             j, k = (other for other in range(3) if other != i)
             single = bell = kiss = fist = 0.0
             no_bell, no_fist = without(held, BELL), without(held, FIST)
             chance = BELL_SUCCESS[pos.bell_level]
             for layout in layouts:
                 mine, one, two, name = abv(layout, i), abv(layout, j), abv(layout, k), [layout[i][1]]
-                # Femme picks one of the two glasses left; both are taken as equally likely.
-                single += (result(pos, [mine], [one], held, name) + result(pos, [mine], [two], held, name)) / 2
+                first = picks_first(one, two)
+                single += (first * result(pos, [mine], [one], held, name)
+                           + (1 - first) * result(pos, [mine], [two], held, name))
                 if usable.get(BELL):
-                    failed = (result(pos, [mine], [one], no_bell, name) + result(pos, [mine], [two], no_bell, name)) / 2
+                    failed = (first * result(pos, [mine], [one], no_bell, name)
+                              + (1 - first) * result(pos, [mine], [two], no_bell, name))
                     bell += chance * result(pos, [mine], [one, two], no_bell, name) + (1 - chance) * failed
                 if usable.get(KISS):
                     # The hand is lost after Pukey Kiss.
-                    kiss += (result(pos, [mine], [one], {}, name, True) + result(pos, [mine], [two], {}, name, True)) / 2
+                    kiss += (first * result(pos, [mine], [one], {}, name, True)
+                             + (1 - first) * result(pos, [mine], [two], {}, name, True))
                 if usable.get(FIST):
                     fist += result(pos, [one, two], [mine], no_fist, [layout[j][1], layout[k][1]])
             total = len(layouts)
