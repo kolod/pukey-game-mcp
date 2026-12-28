@@ -83,7 +83,10 @@ TACTICS = {
                          "level 3 (34 intoxication) made it 80, and Femme went from 36 to 117 while the player stayed "
                          "at 40 of 43. To land in range exactly, bless a known 1 and take it with a known 5.",
     "triple": "Triple or Double is worth accepting while even the strongest multiplied glass keeps you below your limit. "
-              "With a Check it moves Femme by 15 in one turn.",
+              "With a Check it moves Femme by 15 in one turn. Two Demon's Blessings at level 2 (22 intoxication) "
+              "on a 15 make a 99 glass: take 15/15/3, find a 15 with one Check, bless it twice and Double-Fist the "
+              "other two (18). This won the first match of level 4 in six turns. The line that Femme's Deception will "
+              "trigger next turn seems to mean only that she proposes another rule then.",
     "armageddon": "Armageddon suits a hand with Checks and a Bell: find the Water and leave 9 or 18 for Femme. It is "
                   "dangerous near your own limit without a Check. With only one Check take a set with two Waters: "
                   "whichever glass it shows, you then know a Water. If it shows the 9, Double-Fist on both Waters.",
