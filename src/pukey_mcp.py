@@ -51,6 +51,9 @@ MECHANICS = {
     "demons_decree": "Under Demon's Decree the drink Femme takes lowers her intoxication, so a 9 took 9 away.",
     "discard_refund": "Each card discarded over the hand limit gives 20 coins.",
     "trick_tax": "On level 3 Trick Tax took 100 coins for each card played.",
+    "pukey_kiss": "Pukey Kiss moves the intoxication of the glass you drink that turn onto Femme, so your own does not "
+                  "change. It starts the glass selection at once: play Checks and Demon's Blessings before it.",
+    "check_levels": "At level 3 and above a Check can also show a second, random glass.",
     "coin_flip": "The coin is not random: the side on screen when it is stopped is the side that lands. Heads (front) "
                  "makes the glass Water (-3), tails (back) makes it Hellspirytus (9).",
 }
@@ -73,6 +76,10 @@ TACTICS = {
                 "that Femme must take the 99. Take a 5/1/1 set: the other two add at most 6. Decline Chaos Trick "
                 "meanwhile. With Greedy Soul II and at least 22 intoxication three Blessings are enough for a plain 5 "
                 "(5 x 27): lock a 5/5/1 set and one Check always tells where a 5 is. This gave an Overkill win in six turns.",
+    "pukey_kiss_finish": "Pukey Kiss can finish the match: get within its range of your limit, find a 5 with a Check, play "
+                         "Demon's Blessings on it, then Pukey Kiss, and drink that glass yourself. Two Blessings at "
+                         "level 3 (34 intoxication) made it 80, and Femme went from 36 to 117 while the player stayed "
+                         "at 40 of 43. To land in range exactly, bless a known 1 and take it with a known 5.",
     "triple": "Triple or Double is worth accepting while even the strongest multiplied glass keeps you below your limit. "
               "With a Check it moves Femme by 15 in one turn.",
     "armageddon": "Armageddon suits a hand with Checks and a Bell: find the Water and leave 9 or 18 for Femme. It is "
