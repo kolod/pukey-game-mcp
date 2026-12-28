@@ -17,6 +17,7 @@ WINDOW_CLASS = "UnrealWindow"  # Excludes the UE4SS console, which shares the pr
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+gdi32 = ctypes.WinDLL("gdi32")
 
 # Win32 constants and virtual-key codes.
 KEYEVENTF_KEYUP = 0x0002
@@ -62,6 +63,11 @@ class RECT(ctypes.Structure):
 
 user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(RECT)]
+user32.GetDC.restype = wintypes.HDC
+user32.GetDC.argtypes = [wintypes.HWND]
+user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+gdi32.GetPixel.restype = wintypes.DWORD
+gdi32.GetPixel.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
 
 
 def process_name(pid):
@@ -143,6 +149,27 @@ def focus(hwnd):
     finally:
         if joined:
             user32.AttachThreadInput(owner, here, False)
+
+
+# Menu buttons as fractions of the window, at a point beside the caption.
+SHOWDOWNS_BUTTON = (0.432, 0.689)
+TITLE_SCREEN_BUTTON = (0.560, 0.599)
+YES_BUTTON = (0.400, 0.569)
+
+
+def button_lit(hwnd, x, y):
+    """Whether the menu button at this point of the window has the focus: the game paints it pink."""
+    rect = RECT()
+    if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+        return False
+    screen = user32.GetDC(None)
+    try:
+        color = gdi32.GetPixel(screen, int(rect.left + (rect.right - rect.left) * x),
+                               int(rect.top + (rect.bottom - rect.top) * y))
+    finally:
+        user32.ReleaseDC(None, screen)
+    # COLORREF keeps red in the lowest byte.
+    return color & 0xFF > 190 and color >> 8 & 0xFF < 70
 
 
 def tap(name, pause=0.12):

@@ -58,3 +58,18 @@ uv run --locked python -X utf8 .\src\pukey_mcp.py play --steps 40 --goal 'Contin
 The script reads the `DEEPSEEK_API_KEY` environment variable. If it is not set, the script asks for the key in the terminal with hidden input. This mode sends structured game state to the DeepSeek API. When you use MCP, the connected client decides which model to use.
 
 Run `uv run --locked python -X utf8 .\src\pukey_mcp.py state` for a read-only check of the bridge state. Later parts of the game and different routes may contain screens that are not supported yet; `actions` lists the actions currently recognized.
+
+## Play 99 Showdowns with the bot
+
+`src/pukey_bot.py` plays 99 Showdowns in Hell on its own, without a model or network access. The mode is unlocked by the PARADISE LOST ending; start it once from the title screen yourself, and the bot continues it from there.
+
+```powershell
+uv run --locked python -X utf8 .\src\pukey_bot.py --minutes 30
+```
+
+Each turn `src/pukey_planner.py` tries every useful order of cards and glasses and picks the one with the best estimated chance to win. Between rounds the bot buys souls and, when its limit is high enough, pays to jump 5 or 10 rounds ahead. When a turn looks hopeless it returns to the title screen and starts the round again. It copies the mode's save to `work/challenge-backups/` before each round and never touches the story.
+
+- Keep the game window visible. The coin and the title screen need real key presses, so the bot brings the window to the foreground for them.
+- `--rounds N` stops in the bar after N rounds, and `--no-jumps` turns the paid jumps off.
+- `--plan` only prints the plan for the current table and changes nothing in the game.
+- The bot stops and prints the scene when it meets something it does not know. Run it again to continue from the same place.
