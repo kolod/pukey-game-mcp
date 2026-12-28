@@ -53,6 +53,10 @@ MECHANICS = {
     "demons_decree": "Under Demon's Decree the drink Femme takes lowers her intoxication, so a 9 took 9 away.",
     "candles": "candles in the state holds the lives left (current) and the most the player level allows (max). A lost "
                "match costs one; a loss with none left restarts the story.",
+    "astaquila": "The Astaquila rule was offered on level 3 or 4 once Femme had reached half of her limit. Drinking the "
+                 "Astaquila glass gives the achievement of that name, even when the glass busts you.",
+    "hangover": "Accepting the Hangover rule with any card in hand gives the Bad Buzz achievement. The rule was seen "
+                "on level 4 only.",
     "discard_refund": "Each card discarded over the hand limit gives 20 coins.",
     "trick_tax": "On level 3 Trick Tax took 100 coins for each card played.",
     "pukey_kiss": "Pukey Kiss moves the intoxication of the glass you drink that turn onto Femme, so your own does not "
@@ -93,7 +97,7 @@ TACTICS = {
               "With a Check it moves Femme by 15 in one turn. Two Demon's Blessings at level 2 (22 intoxication) "
               "on a 15 make a 99 glass: take 15/15/3, find a 15 with one Check, bless it twice and Double-Fist the "
               "other two (18). This won the first match of level 4 in six turns. The line that Femme's Deception will "
-              "trigger next turn seems to mean only that she proposes another rule then.",
+              "trigger next turn means that she proposes another rule then: confirmed in play.",
     "armageddon": "Armageddon suits a hand with Checks and a Bell: find the Water and leave 9 or 18 for Femme. It is "
                   "dangerous near your own limit without a Check. With only one Check take a set with two Waters: "
                   "whichever glass it shows, you then know a Water. If it shows the 9, Double-Fist on both Waters.",
