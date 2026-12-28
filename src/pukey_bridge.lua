@@ -533,6 +533,14 @@ local function snapshot()
             if okText and tonumber(value) then data.coins = tonumber(value) end
         end
     end
+    -- Candles are the lives of the story; the game calls them LP. A lost match costs one.
+    local lifeProgress = find("BCS_PlayerProgressSubsystem")
+    if lifeProgress then
+        local okLives, current, most = pcall(function() return lifeProgress.CurrentLP, lifeProgress.CurrentMaxLP end)
+        if okLives and type(current) == "number" and type(most) == "number" then
+            data.candles = {current = current, max = most}
+        end
+    end
     -- These panels are children of the HUD, so IsInViewport is false even when they are drawn.
     local bonusPanel = find("WB_MainGame_DrinkDeckBonus_C")
     if bonusPanel and shown(bonusPanel) then data.bonus = textsIn(bonusPanel, 8) end

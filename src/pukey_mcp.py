@@ -49,6 +49,8 @@ MECHANICS = {
     "change_price": "One or more changes per turn are free; hand_left_cost shows the price of the next one. On level 3 "
                     "the paid ones cost 30, 60, 90 and 120 coins.",
     "demons_decree": "Under Demon's Decree the drink Femme takes lowers her intoxication, so a 9 took 9 away.",
+    "candles": "candles in the state holds the lives left (current) and the most the player level allows (max). A lost "
+               "match costs one; a loss with none left restarts the story.",
     "discard_refund": "Each card discarded over the hand limit gives 20 coins.",
     "trick_tax": "On level 3 Trick Tax took 100 coins for each card played.",
     "pukey_kiss": "Pukey Kiss moves the intoxication of the glass you drink that turn onto Femme, so your own does not "
@@ -684,7 +686,7 @@ def decision_context(state):
         if stats:
             context[f"{side}_to_limit"] = stats["max_alcohol"] - stats["alcohol"]
     for name in ("rules", "proposed_rules", "proposed_rule", "choice_purpose", "hand_left_cost",
-                 "hand_right_cost", "exploration_offer", "coins"):
+                 "hand_right_cost", "exploration_offer", "coins", "candles"):
         if name in state:
             context[name] = state[name]
     drinks = state.get("proposed_drinks")
@@ -706,7 +708,7 @@ def decision_context(state):
 def game_observation(state):
     """Reduce a state to the fields used to compare before and after an action."""
     observed = {key: state[key] for key in (
-        "scene", "round", "turn", "selected_glass", "round_result", "match_result", "preview_card", "coins", "glass_purpose",
+        "scene", "round", "turn", "selected_glass", "round_result", "match_result", "preview_card", "coins", "candles", "glass_purpose",
         "rules", "proposed_rules", "proposed_rule", "proposed_drinks", "hand_left_cost",
         "searches_left", "interaction_pending", "dialogue", "exploration_offer",
         "discard_required", "discard_selected", "discard_remaining", "hand_capacity",
