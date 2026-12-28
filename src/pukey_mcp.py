@@ -44,6 +44,8 @@ MECHANICS = {
                          "Only her intoxication after drinking shows it. When it works she drinks both glasses you leave.",
     "demons_blessing": "Several Demon's Blessings on one glass multiply each other, up to the 99 ABV maximum. The state keeps showing "
                        "the base ABV of that glass. Once the card also revealed an unknown glass like a Check.",
+    "limit_rule": "Under Limit every card except those of one random type is sealed. The cards show it once the rule is "
+                  "accepted, before the set is locked, so choose the set for the type that is left.",
     "rule_duration": "A rule Femme proposes is active for one turn only. Changing the proposal costs coins, more each time.",
     "last_call": "Last Call only matters when Femme could reach her limit on the turn it is active.",
     "change_price": "One or more changes per turn are free; hand_left_cost shows the price of the next one. On level 3 "
@@ -82,6 +84,11 @@ TACTICS = {
                          "Demon's Blessings on it, then Pukey Kiss, and drink that glass yourself. Two Blessings at "
                          "level 3 (34 intoxication) made it 80, and Femme went from 36 to 117 while the player stayed "
                          "at 40 of 43. To land in range exactly, bless a known 1 and take it with a known 5.",
+    "high_limit": "Against 138 one 99 glass is not enough, so win in stages. At 22 intoxication flip any glass to tails, "
+                  "play two Demon's Blessings on it (81) and Double-Fist the light other two, then collect one more "
+                  "Heaven or Hell, Blessing and Double-Fist for the finish (9 x 4 = 36 at 34 intoxication). Keep your own "
+                  "intoxication low in between. When a pair of rules blocks the finish but a light set is safe, accept it "
+                  "and finish on the next turn.",
     "triple": "Triple or Double is worth accepting while even the strongest multiplied glass keeps you below your limit. "
               "With a Check it moves Femme by 15 in one turn. Two Demon's Blessings at level 2 (22 intoxication) "
               "on a 15 make a 99 glass: take 15/15/3, find a 15 with one Check, bless it twice and Double-Fist the "
