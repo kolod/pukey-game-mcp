@@ -84,7 +84,7 @@ TACTICS = {
                          "Demon's Blessings on it, then Pukey Kiss, and drink that glass yourself. Two Blessings at "
                          "level 3 (34 intoxication) made it 80, and Femme went from 36 to 117 while the player stayed "
                          "at 40 of 43. To land in range exactly, bless a known 1 and take it with a known 5.",
-    "high_limit": "Against 138 one 99 glass is not enough, so win in stages. At 22 intoxication flip any glass to tails, "
+    "high_limit": "Against 138 one 99 glass is not enough, so win in stages; against 168 two glasses of 81 did it in seven turns. At 22 intoxication flip any glass to tails, "
                   "play two Demon's Blessings on it (81) and Double-Fist the light other two, then collect one more "
                   "Heaven or Hell, Blessing and Double-Fist for the finish (9 x 4 = 36 at 34 intoxication). Keep your own "
                   "intoxication low in between. When a pair of rules blocks the finish but a light set is safe, accept it "
