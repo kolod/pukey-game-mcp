@@ -30,6 +30,17 @@ PICKS_BLESSED = 0.15
 BLESSED_ABV = 15
 # What a strengthened glass is worth while the card that delivers it is still missing.
 UNDELIVERED = 0.45
+# Discount for each further turn a match is expected to need, so that a quick win is preferred to a slow one.
+TURN_COST = 0.04
+# How much of the strength of Demon's Blessing counts for later turns: once my intoxication is high enough for its
+# best level within reach, and before that. ROOM is the distance to my limit that is kept free.
+READY = 0.75
+EARLY_BLESSING = 0.6
+ROOM = 12
+# Cards in the order they are given up when the hand is over its limit, and how many of each are worth keeping.
+# Double-Fist stays to the end: it is the card that makes Femme take the glass left for her.
+DISCARD_ORDER = ("Cool Off", "Resetting Shot", "Doping", "Breakthrough", KISS, BELL, CHECK, COIN, BLESSING, FIST)
+KEEP_AT_MOST = {FIST: 1, CHECK: 1, BELL: 1, KISS: 1, COIN: 1}
 WEAK, STRONG = (1, "Hellmouth"), (5, "Hellquila")
 
 
@@ -46,11 +57,24 @@ class Position:
     rules: set = field(default_factory=set)
     bell_level: int = 1
     intake: int = 0                    # change per glass from Demon's Liver and Bad Buzz
+    hand_limit: int = 99
 
 
 def blessing_factor(alcohol):
     """How many times one Demon's Blessing multiplies a glass at this intoxication."""
     return next((factor for needed, factor in ((46, 5), (34, 4), (22, 3), (10, 2)) if alcohol >= needed), 1)
+
+
+def discard_choice(names, count):
+    """The names of the cards to give up, least useful first. Spare copies go before anything else."""
+    seen, ranked = {}, []
+    for name in names:
+        seen[name] = seen.get(name, 0) + 1
+        rank = DISCARD_ORDER.index(name) if name in DISCARD_ORDER else 0
+        if seen[name] > KEEP_AT_MOST.get(name, 99):
+            rank -= 20
+        ranked.append((rank, name))
+    return [name for _, name in sorted(ranked, key=lambda item: item[0])[:count]]
 
 
 def picks_first(one, two):
@@ -61,15 +85,16 @@ def picks_first(one, two):
     return stronger if one > two else 1 - stronger
 
 
-def potential(me, held):
+def potential(me, my_limit, held):
     """Rough intoxication that the cards in hand can still give Femme on later turns."""
     blessings = held.get(BLESSING, 0)
     if not blessings:
         return held.get(COIN, 0) * 3
-    factor, weight = blessing_factor(me), 0.75
-    if factor == 1:
-        # Blessings are not usable yet, but probably will be soon.
-        factor, weight = 2, 0.4
+    # The cards are kept for the strongest level that can be reached with room left for the last glasses.
+    reachable = max(me, my_limit - ROOM)
+    factor, weight = blessing_factor(reachable), READY
+    if factor > blessing_factor(me):
+        weight = EARLY_BLESSING
     # Only these cards make sure that a strengthened glass reaches her.
     deliveries = held.get(FIST, 0) + held.get(KISS, 0) + held.get(BELL, 0) * 0.5
     base, total = (9 if held.get(COIN) else 5), 0.0
@@ -87,12 +112,13 @@ def potential(me, held):
 def outlook(me, my_limit, her, her_limit, held):
     """Estimated chance to win from here: turns I can last against turns Femme needs."""
     gap = her_limit - her
-    left = max(gap - potential(me, held), gap * 0.12, 1)
+    left = max(gap - potential(me, my_limit, held), gap * 0.12, 1)
     lasts = (my_limit - me) / 2.6 + 0.25 * held.get(CHECK, 0) + 0.15 * held.get(FIST, 0)
     # High limits are reached with strengthened glasses, so she gains faster there.
     needs = max(1, left / min(20, 4.2 + 0.065 * max(0, her_limit - 20)))
     edge = (lasts - needs) * (0.75 if her_limit < 60 else 0.35)
-    return 0.97 / (1 + exp(-max(-30, min(30, edge))))
+    # A discount keeps hard positions apart; subtracting a price would push them all to zero.
+    return 0.97 / (1 + exp(-max(-30, min(30, edge)))) * exp(-TURN_COST * needs)
 
 
 def result(pos, mine, hers, held, drunk, kiss=False):
@@ -120,6 +146,10 @@ def result(pos, mine, hers, held, drunk, kiss=False):
     for name in drunk:
         if name in GIVES:
             held[GIVES[name]] = held.get(GIVES[name], 0) + 1
+    over = sum(held.values()) - pos.hand_limit
+    if over > 0:
+        for name in discard_choice([name for name, count in held.items() for _ in range(count)], over):
+            held[name] -= 1
     return outlook(me, my_limit, her, pos.her_limit, held)
 
 
@@ -242,7 +272,16 @@ def average_value(pos):
         weak, strong = (-3, "Water"), (9, "Hellspirytus")
     times = 3 if "Triple" in pos.rules else 2 if "Double" in pos.rules else 1
     weak, strong = (weak[0] * times, weak[1]), (strong[0] * times, strong[1])
-    # The game's own odds, drink_sets in its general data.
-    odds = ((0.45, (strong, weak, weak)), (0.45, (strong, strong, weak)),
-            (0.05, (weak, weak, weak)), (0.05, (strong, strong, strong)))
+    # The game's own odds, drink_sets in its general data. A third of the plain strong drinks are Mammotreau.
+    special = (strong[0], "Mammotreau") if strong[0] == 5 * times else strong
+    odds = ((0.30, (strong, weak, weak)), (0.15, (special, weak, weak)),
+            (0.20, (strong, strong, weak)), (0.20, (special, strong, weak)), (0.05, (special, special, weak)),
+            (0.05, (weak, weak, weak)), (0.05, (special, strong, strong)))
     return sum(chance * plan(pos, drinks)[0] for chance, drinks in odds)
+
+
+def worth_changing(value, other, cost, coins):
+    """Whether another set is worth its price. Coins are capped at 999, so near the cap they are worth little."""
+    rich = coins > 850
+    needed = cost * (0.0003 if rich else 0.0012) + (0.01 if cost == 0 else 0.02 if rich else 0.05)
+    return other - value > needed and cost + 60 <= coins

@@ -16,7 +16,7 @@ from time import monotonic, sleep
 import pukey_input
 from pukey_mcp import CATALOG_FILE, DEFAULT_MAILBOX, Game
 from pukey_planner import (BELL, BLESSING, CHECK, COIN, COIN_ABV, FIST, GIVES, KISS, PLAYABLE,
-                           Position, average_value, plan)
+                           Position, average_value, discard_choice, plan, worth_changing)
 
 SAVE_FILE = Path(os.path.expandvars(
     r"%USERPROFILE%\AppData\LocalLow\AllianceArts\PUKEY_GODDESS_SHOT_TRICK\ChallengeData.sav"))
@@ -32,10 +32,6 @@ SOULS = [
 ]
 # Souls for one round only, bought when there are coins to spare.
 ROUND_SOULS = ["Drunkard's Soul", "Blessed Soul", "Greedy Soul Ⅴ", "Prideful Soul Ⅴ"]
-# Cards in the order they are given up when the hand is over its limit, and how many of each are worth keeping.
-# Double-Fist stays to the end: it is the card that makes Femme take the glass left for her.
-DISCARD_ORDER = ["Cool Off", "Resetting Shot", "Doping", "Breakthrough", KISS, BELL, CHECK, COIN, BLESSING, FIST]
-KEEP_AT_MOST = {FIST: 1, CHECK: 1, BELL: 1, KISS: 1, COIN: 1}
 # How unwelcome each rule is; a proposal is changed from 2 up. Rules not listed do no harm.
 RULE_COST = {"Astaquila": 2, "Femme's Blessing": 3, "Demon's Decree": 1, "Hangover": 1, "Limit": 1,
              "Brain Fog": 1, "Trick Tax": 1}
@@ -43,9 +39,9 @@ RULE_COST = {"Astaquila": 2, "Femme's Blessing": 3, "Demon's Decree": 1, "Hangov
 RULE_MARGIN = {"Double": 10, "Triple": 15, "Sudden Death": 5, "Hellspirytus": 9, "Armageddon": 9}
 TRICK_TAX_COINS = 100
 # Below this value the round is started again from the title screen, which costs nothing, while a loss costs a
-# candle. Without candles left the bot gives up earlier.
-HOPELESS = 0.15
-HOPELESS_LAST = 0.25
+# candle. Without candles left the bot gives up earlier. The value includes the discount for a long match.
+HOPELESS = 0.1
+HOPELESS_LAST = 0.17
 # A jump ahead is taken when the own limit is at least this share of Femme's limit in the target round.
 JUMP_SHARE = 0.5
 # In 99 Showdowns Femme's limits are the ones in the game data times this.
@@ -100,8 +96,9 @@ def read_position(state):
         for name in (BLESSING, COIN, FIST, KISS, BELL, CHECK):
             usable[name] = min(usable[name], affordable)
             affordable -= usable[name]
+    hand_limit = (state.get("hand_capacity") or {}).get("limit") or 99
     return Position(me["alcohol"], me["max_alcohol"], her["alcohol"], her["max_alcohol"],
-                    dict(usable), dict(held), rules, bell_level, intake)
+                    dict(usable), dict(held), rules, bell_level, intake, hand_limit)
 
 
 def drink_set(drinks):
@@ -346,12 +343,9 @@ class Bot:
         value, _ = plan(pos, drinks)
         other = average_value(pos)
         cost, coins = state.get("hand_left_cost") or 0, state["coins"]
-        # Coins are capped at 999, so near the cap they are worth little.
-        rich = coins > 850
-        needed = cost * (0.0003 if rich else 0.0012) + (0.01 if cost == 0 else 0.02 if rich else 0.05)
-        change = other - value > needed and cost + 60 <= coins
+        change = worth_changing(value, other, cost, coins)
         self.log(f"turn {state.get('turn')}: me {pos.me}/{pos.my_limit}, Femme {pos.her}/{pos.her_limit}, "
-                 f"coins {coins}, {dict(Counter(card['name'] for card in state.get('cards', [])))}")
+                 f"coins {coins}, hand limit {pos.hand_limit}, {dict(Counter(card['name'] for card in state.get('cards', [])))}")
         self.log("  set", [abv for abv, _ in drinks], [name for _, name in drinks if name in GIVES], sorted(pos.rules),
                  "value", round(value, 2), "other", round(other, 2), "cost", cost, "change" if change else "lock in")
         self.act("hand_left" if change else "hand_right", state, "Another set" if change else "This will do")
@@ -382,16 +376,9 @@ class Bot:
     def discard(self, state):
         """Give up the least useful cards. Marks already on screen are respected when they are enough."""
         if not (state.get("discard_can_confirm") and state.get("discard_remaining") == 0):
-            seen, ranked = Counter(), []
-            for card in state["cards"]:
-                name = card["name"]
-                seen[name] += 1
-                rank = DISCARD_ORDER.index(name) if name in DISCARD_ORDER else 0
-                if seen[name] > KEEP_AT_MOST.get(name, 99):
-                    rank -= 20
-                ranked.append((rank, name))
             # Cards already marked count towards the number required.
-            chosen = [name for _, name in sorted(ranked, key=lambda item: item[0])]
+            names = [card["name"] for card in state["cards"]]
+            chosen = discard_choice(names, len(names))
             for card in state["cards"]:
                 if card.get("selected"):
                     chosen.remove(card["name"])
