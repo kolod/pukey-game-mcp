@@ -43,7 +43,7 @@ TRICK_TAX_COINS = 100
 HOPELESS = 0.1
 HOPELESS_LAST = 0.17
 # A jump ahead is taken when the own limit is at least this share of Femme's limit in the target round.
-JUMP_SHARE = 0.5
+JUMP_SHARE = 0.3
 # In 99 Showdowns Femme's limits are the ones in the game data times this.
 LIMIT_SCALE = 1.5
 SCENE_KEYS = ("scene", "choice_purpose", "glass_purpose", "turn", "proposed_drinks")
