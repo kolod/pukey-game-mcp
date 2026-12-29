@@ -41,6 +41,8 @@ ROOM = 12
 # Double-Fist stays to the end: it is the card that makes Femme take the glass left for her.
 DISCARD_ORDER = ("Cool Off", "Resetting Shot", "Doping", "Breakthrough", KISS, BELL, CHECK, COIN, BLESSING, FIST)
 KEEP_AT_MOST = {FIST: 1, CHECK: 1, BELL: 1, KISS: 1, COIN: 1}
+# A glass strengthened by at least two Blessings and sure to reach Femme is not saved for later from this ABV up.
+COMBO_ABV = 30
 WEAK, STRONG = (1, "Hellmouth"), (5, "Hellquila")
 
 
@@ -257,6 +259,50 @@ def plan(pos, drinks, known=None, coined=None):
         return best
 
     return check(layouts, pos.usable, pos.held, {i: (1, abv) for i, abv in coined.items()})
+
+
+def combo(pos, drinks, known, coined):
+    """The step that gives Femme a glass with several Blessings through Double-Fist, or None if it is not ready.
+
+    plan() tends to save these cards for a stronger level, and the match gets longer while they wait.
+    """
+    factor, cards = blessing_factor(pos.me), pos.usable.get(BLESSING, 0)
+    if factor == 1 or cards < 2 or not pos.usable.get(FIST) or "Demon's Decree" in pos.rules:
+        return None
+
+    def blessed(abv):
+        """The number of Blessings to play on this ABV and the result."""
+        count = next((n for n in range(2, cards) if abv * factor ** n >= 90), cards)
+        return count, min(MAX_ABV, abv * factor ** count)
+
+    values = {i: drink[0] for i, drink in known.items()} | coined
+    if len({abv for abv, _ in drinks}) == 1:
+        values = {i: drinks[0][0] for i in range(3)} | values
+    unknown = [abv for abv, _ in drinks]
+    for abv, _ in known.values():
+        unknown.remove(abv)
+    worst = max(unknown, default=0)
+
+    def survives(i):
+        """Whether I can take the other two glasses, whatever is in them."""
+        mine = [values.get(j, worst) for j in range(3) if j != i]
+        return pos.me + sum(max(0, abv + pos.intake) if abv > 0 else abv for abv in mine) < pos.my_limit
+
+    ready = [i for i in values if values[i] > 0 and blessed(values[i])[1] >= COMBO_ABV and survives(i)]
+    if ready:
+        best = max(ready, key=lambda i: values[i])
+        return "bless", best, blessed(values[best])[0], ("fist", tuple(j for j in range(3) if j != best))
+    if pos.usable.get(COIN) and not coined and blessed(COIN_ABV["back"])[1] >= COMBO_ABV:
+        free = next((i for i in (2, 1, 0) if i not in known and survives(i)), None)
+        if free is not None:
+            return "coin", free, "back"
+    return None
+
+
+def next_step(pos, drinks, known, coined):
+    """Return (value, step) like plan(), but play a ready combo unless the plan expects to win this turn."""
+    value, step = plan(pos, drinks, known, coined)
+    return value, step if value > 1 else combo(pos, drinks, known, coined) or step
 
 
 def average_value(pos):

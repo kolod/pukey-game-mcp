@@ -16,7 +16,7 @@ from time import monotonic, sleep
 import pukey_input
 from pukey_mcp import CATALOG_FILE, DEFAULT_MAILBOX, Game
 from pukey_planner import (BELL, BLESSING, CHECK, COIN, COIN_ABV, FIST, GIVES, KISS, PLAYABLE,
-                           Position, average_value, discard_choice, plan, worth_changing)
+                           Position, average_value, discard_choice, next_step, plan, worth_changing)
 
 SAVE_FILE = Path(os.path.expandvars(
     r"%USERPROFILE%\AppData\LocalLow\AllianceArts\PUKEY_GODDESS_SHOT_TRICK\ChallengeData.sav"))
@@ -292,7 +292,7 @@ class Bot:
         """Play one whole turn, planning again after each Check and coin. False means the turn is hopeless."""
         drinks, known, coined = drink_set(state["before_shuffle"]), {}, {}
         while True:
-            value, step = plan(read_position(state), drinks, known, coined)
+            value, step = next_step(read_position(state), drinks, known, coined)
             self.log("  plan", round(value, 2), step, "known", known, coined or "")
             last = not (state.get("candles") or {}).get("current")
             if value < (HOPELESS_LAST if last else HOPELESS) and not known and not coined:
